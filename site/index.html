@@ -271,7 +271,7 @@ Register it in this app, then list my last 5 workouts.</pre>
 
 <section id="compare">
   <h2>How it compares</h2>
-  <p class="lede">There are five other ways I know of to get Apple Health data to an AI. The main differences are where your data ends up, whether you need an account, and whether anything goes back to the Watch. <a href="/docs/compare">The full table, with prices and what I couldn't confirm.</a></p>
+  <p class="lede">There are eight other ways I know of to get Apple Health data to an AI. The main differences are where your data ends up, whether you need an account, and whether anything goes back to the Watch. <a href="/docs/compare">The full table, with prices and what I couldn't confirm.</a></p>
   <div class="tablewrap">
   <table>
     <thead><tr><th>Product</th><th>Where your data lives</th><th>Account</th><th>Plans back to the Watch</th><th>Open source</th></tr></thead>
@@ -279,6 +279,9 @@ Register it in this app, then list my last 5 workouts.</pre>
     <tr><td><b>Health Access MCP</b></td><td>A folder you pick, on your own storage</td><td>None</td><td>Yes (WorkoutKit)</td><td>Yes, MIT (server and CLI)</td></tr>
     <tr><td>Health Auto Export</td><td>Destinations you pick (files, REST, MQTT) plus a read-only MCP server over your network</td><td>None</td><td>No. Its MCP server is read-only per its listing</td><td>No</td></tr>
     <tr><td>Health.md</td><td>Destinations you pick (Obsidian vault, iCloud Drive, Dropbox, a Mac), as Markdown, CSV or JSON</td><td>None</td><td class="unk">Not found in its listing</td><td>Yes, AGPL-3.0</td></tr>
+    <tr><td>health4ai</td><td>A Google Sheet or a Postgres database you run, read by its own MCP server</td><td>None</td><td class="unk">Not found in its listing</td><td>Yes, MIT</td></tr>
+    <tr><td>PulsHealth</td><td>Files, or a database behind your own server (a hosted account is an option)</td><td>Only for the hosted option</td><td class="unk">Not found in its listing</td><td>Yes, per its listing</td></tr>
+    <tr><td>SyncFit</td><td>Destinations you pick (iCloud Drive, Google Drive, REST, Postgres, SQL Server, email)</td><td>None</td><td class="unk">Not found in its listing</td><td class="unk">Not stated</td></tr>
     <tr><td>HealthPipe</td><td>Their servers in Germany</td><td>Yes, Sign in with Apple</td><td>No, read-only</td><td class="unk">Not stated</td></tr>
     <tr><td>Health MCP: Private Sync</td><td>Their encrypted cloud with a trusted execution environment</td><td>Yes</td><td class="unk">Not found in its listing</td><td class="unk">Not stated</td></tr>
     <tr><td>Health Bridge for AI</td><td>A receiver you run on your own computer</td><td>None</td><td>No, read-only</td><td>Yes</td></tr>
