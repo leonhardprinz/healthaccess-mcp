@@ -2,9 +2,24 @@
 
 Versions are one number for everything: the app's `MARKETING_VERSION`, the Rust crates and the npm packages (`scripts/bump-version.sh`). The app's build number counts up on its own. Dates are Europe/Ljubljana.
 
-## 1.1.0 (app build 38), unreleased: Cloud upload to Google Drive, a WebDAV server or S3 storage, and plans back from there
+## 1.1.1 (app build 39), 2026-12-01: several drives at once, and a server that does not answer says so
 
-Not released. What the app offers in this version: Google Drive, any WebDAV server, any S3 storage. Google Drive is tested on a real iPhone against a real account (sign-in, first upload, the folder in My Drive). WebDAV is tested against a real server (the Apache that ships with macOS: unit tests, the simulator with 1,649 files up and a plan back, and a real iPhone over the local network). The S3 signature matches Amazon's published examples; a real upload to a bucket is not tested.
+### Fixed
+- **A second drive now uploads while the first still does.** Drives ran one after the other, and a drive connected during another's upload was skipped until the next sync, although the app said "The first upload has started". Each drive now has its own run. A server that does not answer no longer uses up the background seconds of the others.
+- **Adding a WebDAV server or an S3 storage no longer locks the app.** A server that did not answer was tried four times for 60 seconds each, with Cancel greyed out. The check now takes 15 seconds at most, Cancel stops it at once, and the sheet stays open with what is wrong and "Try again".
+- **Every mistake has its own sentence**: no answer, connection refused, wrong name or password, folder not there, not a WebDAV server, https or http mixed up, no write access, a Tailscale address with Tailscale off, a home network address from elsewhere, wrong S3 region or key. An address without `https://` gets it, and a wrong one is refused before anything is sent. Before this, a WebDAV folder that does not exist counted as connected.
+- A quick disconnect and reconnect no longer lets the old upload write over the new one's status.
+- A silent server is tried twice per file during an upload, not four times.
+
+### New
+- "Add another drive" on the Export tab, under the drives that are connected.
+
+### For developers
+- `Services/Cloud/CloudCheck.swift`; tests in `HealthAccessTests/TwoDrivesTests.swift`. Start `scripts/webdav-test-server.sh start` and `scripts/cloud-test-server.py` first, or they are skipped.
+
+## 1.1.0 (app build 38), 2026-11-28: Cloud upload to Google Drive, a WebDAV server or S3 storage, and plans back from there
+
+What the app offers in this version: Google Drive, any WebDAV server, any S3 storage. Google Drive is tested on a real iPhone against a real account (sign-in, first upload, the folder in My Drive). WebDAV is tested against a real server (the Apache that ships with macOS: unit tests, the simulator with 1,649 files up and a plan back, and a real iPhone over the local network). The S3 signature matches Amazon's published examples; a real upload to a bucket is not tested.
 
 OneDrive and Box are shown greyed out as "Soon": a tap, after a confirmation, sends one anonymous `drive_interest` event so we learn who wants them. The code for OneDrive, Dropbox, Box and pCloud is in the app and tested against a stubbed network only. Each stays hidden until its client id is in `CloudConfig.plist` (see `app/README.md`, "Cloud upload"). What follows describes all seven.
 

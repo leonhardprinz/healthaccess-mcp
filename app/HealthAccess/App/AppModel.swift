@@ -21,7 +21,8 @@ final class AppModel {
     @ObservationIgnored let health = HealthService.shared
     /// The cloud drives the app uploads a copy of the folder to (Settings → Cloud upload).
     let cloud = CloudCenter()
-    @ObservationIgnored var cloudTask: Task<Void, Never>?
+    /// One upload run per drive, so a slow or silent drive never holds up another.
+    @ObservationIgnored var cloudTasks: [CloudKind: Task<Void, Never>] = [:]
 
     // MARK: folder and files
     var folder: FolderStore?
@@ -83,7 +84,27 @@ final class AppModel {
         let title: String
         let detail: String
         let confirmTitle: String
-        let action: @MainActor () async -> Void
+        /// While it runs, and whether Cancel may stop it.
+        var busyTitle = "Working…"
+        var canStop = false
+        /// Returns what went wrong, or nil. With a text the sheet stays open and shows it.
+        let attempt: @MainActor () async -> String?
+
+        init(title: String, detail: String, confirmTitle: String, action: @escaping @MainActor () async -> Void) {
+            self.title = title
+            self.detail = detail
+            self.confirmTitle = confirmTitle
+            attempt = { await action(); return nil }
+        }
+
+        init(title: String, detail: String, confirmTitle: String, busyTitle: String, canStop: Bool, attempt: @escaping @MainActor () async -> String?) {
+            self.title = title
+            self.detail = detail
+            self.confirmTitle = confirmTitle
+            self.busyTitle = busyTitle
+            self.canStop = canStop
+            self.attempt = attempt
+        }
     }
 
     struct ActionResult: Equatable {

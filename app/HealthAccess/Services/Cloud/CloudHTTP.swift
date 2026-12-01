@@ -15,13 +15,15 @@ struct CloudHTTP: Sendable {
     var maxAttempts = 4
     /// Longest wait between two attempts, in seconds. Tests set it to 0.
     var maxBackoff: Double = 20
+    /// A check of what the user typed: one try, and errors that say what to change (`CloudCheck`).
+    var checking = false
 
     static let wifiOnlyKey = AppSettings.key("cloud.wifiOnly")
 
-    static func makeSession() -> URLSession {
+    static func makeSession(timeout: Double = 60) -> URLSession {
         let config = URLSessionConfiguration.ephemeral
-        config.timeoutIntervalForRequest = 60
-        config.timeoutIntervalForResource = 600
+        config.timeoutIntervalForRequest = timeout
+        config.timeoutIntervalForResource = max(timeout, 600)
         config.waitsForConnectivity = false
         config.httpCookieStorage = nil
         config.urlCache = nil
@@ -65,11 +67,12 @@ struct CloudHTTP: Sendable {
             do {
                 (data, response) = try await session.data(for: request)
             } catch let error as URLError {
-                if attempt < maxAttempts, [.timedOut, .networkConnectionLost].contains(error.code) {
+                // A server that stayed silent for a minute gets one more try, not three: nobody answers there.
+                if !checking, attempt < min(maxAttempts, error.code == .timedOut ? 2 : maxAttempts), [.timedOut, .networkConnectionLost].contains(error.code) {
                     try await pause(attempt, retryAfter: nil)
                     continue
                 }
-                throw Self.explain(error)
+                throw checking ? CloudCheck.explain(error, url: request.url) : Self.explain(error)
             }
             guard let http = response as? HTTPURLResponse else { throw CloudError.unexpected("no HTTP answer") }
             if (200..<300).contains(http.statusCode) || accept.contains(http.statusCode) { return (data, http) }
@@ -81,7 +84,7 @@ struct CloudHTTP: Sendable {
             }
             let text = Self.snippet(data)
             let slowDown = http.statusCode == 429 || (http.statusCode == 403 && text.localizedCaseInsensitiveContains("ratelimit"))
-            if attempt < maxAttempts, slowDown || (500..<600).contains(http.statusCode) {
+            if !checking, attempt < maxAttempts, slowDown || (500..<600).contains(http.statusCode) {
                 try await pause(attempt, retryAfter: http.value(forHTTPHeaderField: "Retry-After").flatMap(Double.init))
                 continue
             }

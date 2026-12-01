@@ -31,6 +31,9 @@ final class CloudCenter {
     @ObservationIgnored private let session = CloudHTTP.makeSession()
     @ObservationIgnored private var tokens: [CloudKind: TokenSource] = [:]
     @ObservationIgnored private var mirrors: [CloudKind: CloudMirror] = [:]
+    /// The run that owns a drive's status. A run that was cut off by a disconnect or a new connection ends later
+    /// than its successor begins, and must not write over it.
+    @ObservationIgnored private var runs: [CloudKind: UUID] = [:]
 
     init(config: CloudConfig = .shared) {
         self.config = config
@@ -88,6 +91,11 @@ final class CloudCenter {
             guard let found = fields ?? CloudSecrets.load(kind) else { throw CloudError.notConnected }
             return found
         }
+        /// `fields` are what the user just typed: one quick try, with errors that say what to change.
+        func direct(_ tokens: any CloudAuthorizer) -> CloudHTTP {
+            guard fields != nil else { return CloudHTTP(session: session, tokens: tokens) }
+            return CloudHTTP(session: CloudHTTP.makeSession(timeout: CloudCheck.timeout), tokens: tokens, maxAttempts: 1, checking: true)
+        }
         switch kind {
         case .google: return GoogleDrive(http: CloudHTTP(session: session, tokens: try tokenSource(kind)), folders: folders)
         case .onedrive: return OneDrive(http: CloudHTTP(session: session, tokens: try tokenSource(kind)))
@@ -102,11 +110,11 @@ final class CloudCenter {
             let base = try WebDAVDrive.validate(stored["address"] ?? "")
             let user = (stored["user"] ?? "").trimmingCharacters(in: .whitespaces)
             guard !user.isEmpty, let password = stored["password"], !password.isEmpty else { throw CloudError.unexpected("Enter a user name and a password.") }
-            return WebDAVDrive(http: CloudHTTP(session: session, tokens: BasicAuth(user: user, password: password)), base: base)
+            return WebDAVDrive(http: direct(BasicAuth(user: user, password: password)), base: base)
         case .s3:
             let target = try S3Target.make(try secrets())
             let signer = S3Signer(accessKey: target.accessKey, secretKey: target.secretKey, region: target.region)
-            return S3Drive(http: CloudHTTP(session: session, tokens: signer), target: target)
+            return S3Drive(http: direct(signer), target: target)
         }
     }
 
@@ -125,6 +133,7 @@ final class CloudCenter {
         if let old = mirrors[kind] { Task { await old.retire() } }
         mirrors[kind] = nil
         tokens[kind] = nil
+        runs[kind] = nil
         try? FileManager.default.removeItem(at: CloudMirror.stateURL(kind))
     }
 
@@ -134,8 +143,18 @@ final class CloudCenter {
         entry.connected = true
         entry.needsSignIn = false
         entry.lastError = nil
+        entry.busy = false
+        entry.progress = nil
         status[kind] = entry
     }
+
+    #if DEBUG
+    /// Tests put their own entry into the keychain and switch the drive on without a check.
+    func pretendConnectedForTests(_ kind: CloudKind) {
+        forget(kind)
+        markConnected(kind)
+    }
+    #endif
 
     /// Opens the drive's sign-in. Returns when the long-lived sign-in is in the keychain.
     func connect(_ kind: CloudKind) async throws {
@@ -150,14 +169,13 @@ final class CloudCenter {
     func connect(_ kind: CloudKind, fields: [String: String]) async throws {
         guard kind.access == .form else { throw CloudError.notConfigured }
         do {
-            _ = try await drive(kind, folders: [:], fields: fields).list("")
-        } catch CloudError.signInExpired {
-            throw CloudError.unexpected("The server did not accept that user name and password.")
-        } catch CloudError.http(403, _) {
-            throw CloudError.unexpected(kind == .s3 ? "The storage did not accept that key for this bucket." : "The server does not allow that folder for this name.")
-        } catch CloudError.http(404, _) where kind == .s3 {
-            throw CloudError.unexpected("There is no such bucket at that address.")
+            let candidate = try drive(kind, folders: [:], fields: fields)
+            if let server = candidate as? WebDAVDrive { try await server.check() } else { _ = try await candidate.list("") }
+        } catch let error as CloudError where kind == .s3 {
+            throw CloudCheck.s3(error)
         }
+        // Cancelled while the server was thinking: nothing is stored.
+        try Task.checkCancellation()
         CloudKeychain.save(try CloudSecrets.encode(fields), for: kind)
         forget(kind)
         markConnected(kind)
@@ -207,18 +225,25 @@ final class CloudCenter {
 
     /// One run of one drive. `nil` when that drive is already running.
     func run(_ kind: CloudKind, folder: FolderStore, mode: CloudMirror.Mode, deadline: Date?) async -> Result<CloudMirror.Summary, Error>? {
-        guard state(kind).connected, !state(kind).busy else { return nil }
+        // A run that was stopped before it began must not take the place of its successor.
+        guard !Task.isCancelled, state(kind).connected, !state(kind).busy else { return nil }
+        let id = UUID()
+        runs[kind] = id
         status[kind]?.busy = true
         defer {
-            status[kind]?.busy = false
-            status[kind]?.progress = nil
+            if runs[kind] == id {
+                runs[kind] = nil
+                status[kind]?.busy = false
+                status[kind]?.progress = nil
+            }
         }
         do {
             let mirror = try mirror(kind)
             let summary = try await mirror.run(folder: folder, mode: mode, deadline: deadline) { [weak self] progress in
-                await MainActor.run { self?.status[kind]?.progress = progress }
+                await self?.show(progress, of: kind, run: id)
             }
             let state = await mirror.state
+            guard runs[kind] == id else { return .failure(CancellationError()) }
             status[kind]?.lastRun = state.lastRun
             status[kind]?.files = state.files.count
             status[kind]?.folderID = state.folders[""]
@@ -232,9 +257,14 @@ final class CloudCenter {
         } catch is CancellationError {
             return .failure(CancellationError())
         } catch {
+            guard runs[kind] == id else { return .failure(CancellationError()) }
             if (error as? CloudError) == .signInExpired { status[kind]?.needsSignIn = true }
             status[kind]?.lastError = error.localizedDescription
             return .failure(error)
         }
+    }
+
+    private func show(_ progress: CloudMirror.Progress, of kind: CloudKind, run id: UUID) {
+        if runs[kind] == id { status[kind]?.progress = progress }
     }
 }

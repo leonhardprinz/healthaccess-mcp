@@ -16,7 +16,7 @@ extension AppModel {
         confirmation = Confirmation(
             title: "Upload a copy to \(kind.name)",
             detail: keepHereNote + "You sign in on \(kind.name)'s own page. The app then makes a new folder, Health Access, \(kind.newFolderWhere). You can move it there later. After every sync, this phone uploads the files of your Health data folder straight into it. Nothing goes to us. \(reach)",
-            confirmTitle: "Sign in") { [weak self] in
+            confirmTitle: "Sign in", busyTitle: "Signing in…", canStop: false) { [weak self] in
                 await self?.connectCloud(kind, fields: nil)
             }
     }
@@ -27,12 +27,13 @@ extension AppModel {
             title: "Upload a copy to your \(kind.name)",
             detail: keepHereNote + (kind == .s3 ? "The app puts the files under the folder you set in your bucket." : "The app makes a new folder, Health Access, \(kind.newFolderWhere).")
                 + " After every sync, this phone uploads the files of your Health data folder straight there. Nothing goes to us. The password or key stays in this phone's keychain.",
-            confirmTitle: "Connect") { [weak self] in
+            confirmTitle: "Connect", busyTitle: kind == .s3 ? "Checking the storage…" : "Checking the server…", canStop: true) { [weak self] in
                 await self?.connectCloud(kind, fields: fields)
             }
     }
 
-    private func connectCloud(_ kind: CloudKind, fields: [String: String]?) async {
+    /// Returns what went wrong, for the sheet that asked; nil when it worked or the user stopped it.
+    private func connectCloud(_ kind: CloudKind, fields: [String: String]?) async -> String? {
         let key = "cloud:\(kind.rawValue)"
         do {
             if let fields { try await cloud.connect(kind, fields: fields) } else { try await cloud.connect(kind) }
@@ -40,13 +41,20 @@ extension AppModel {
             UserDefaults.standard.removeObject(forKey: Self.expiredNoticeKey(kind))
             NetworkLedger.shared.record(host: cloud.host(kind), event: "signed in")
             log("\(kind.name) connected", .cloud)
+            stopCloud(kind)
             results[key] = ActionResult(kind: .done, text: "Connected. The first upload has started.", at: Date())
             kickCloud()
+            return nil
         } catch CloudError.cancelled {
             results[key] = nil
+            return nil
+        } catch is CancellationError {
+            results[key] = nil
+            return nil
         } catch {
             log("\(kind.name) sign-in failed: \(error.localizedDescription)", .cloud)
             results[key] = ActionResult(kind: .failed, text: error.localizedDescription, at: Date())
+            return error.localizedDescription
         }
     }
 
@@ -56,7 +64,7 @@ extension AppModel {
             detail: "The upload stops, and the app removes the sign-in from this phone. The files already in your \(kind.name) stay there until you delete them there.",
             confirmTitle: "Disconnect") { [weak self] in
                 guard let self else { return }
-                self.cloudTask?.cancel()
+                self.stopCloud(kind)
                 self.cloud.disconnect(kind)
                 self.log("\(kind.name) disconnected", .cloud)
                 self.results["cloud:\(kind.rawValue)"] = ActionResult(kind: .done, text: "Disconnected. Your files in \(kind.name) are still there.", at: Date())
@@ -86,13 +94,22 @@ extension AppModel {
             }
     }
 
-    /// Starts an upload run in the front, where it may take as long as it needs. Does nothing while one runs.
+    /// Starts an upload run in the front, where it may take as long as it needs: one run per drive, next to each
+    /// other. A drive that is already running is left alone.
     func kickCloud() {
-        guard cloudTask == nil, !cloud.connected.isEmpty, folder != nil else { return }
-        cloudTask = Task { [weak self] in
-            await self?.runCloud(.full, deadline: nil)
-            self?.cloudTask = nil
+        guard folder != nil else { return }
+        for kind in cloud.connected where cloudTasks[kind] == nil {
+            cloudTasks[kind] = Task { [weak self] in
+                await self?.runCloud(.full, deadline: nil, only: kind)
+                // A cancelled run was replaced or stopped; it must not clear its successor's place.
+                if !Task.isCancelled { self?.cloudTasks[kind] = nil }
+            }
         }
+    }
+
+    func stopCloud(_ kind: CloudKind) {
+        cloudTasks[kind]?.cancel()
+        cloudTasks[kind] = nil
     }
 
     /// After a sync. Woken in the background the app has seconds, so the upload gets a deadline and is awaited
@@ -108,19 +125,29 @@ extension AppModel {
         }
     }
 
-    /// Runs every connected drive, one after the other. New plans from a drive are scanned and, with Automatic on,
+    /// Runs every connected drive at the same time, or only one. New plans from a drive are scanned and, with Automatic on,
     /// put on the Watch like any other plan.
-    func runCloud(_ mode: CloudMirror.Mode, deadline: Date?) async {
+    func runCloud(_ mode: CloudMirror.Mode, deadline: Date?, only: CloudKind? = nil) async {
         guard let folder else { return }
         var background = UIBackgroundTaskIdentifier.invalid
-        background = UIApplication.shared.beginBackgroundTask(withName: "cloud") {
+        background = UIApplication.shared.beginBackgroundTask(withName: "cloud \(only?.rawValue ?? "all")") {
             UIApplication.shared.endBackgroundTask(background)
             background = .invalid
         }
         defer { if background != .invalid { UIApplication.shared.endBackgroundTask(background) } }
+        // Side by side: a drive that does not answer must not use up the seconds of the others.
+        let kinds = cloud.connected.filter { only == nil || $0 == only }
+        let results = await withTaskGroup(of: (CloudKind, Result<CloudMirror.Summary, Error>?).self) { group in
+            for kind in kinds {
+                group.addTask { @MainActor [cloud] in (kind, await cloud.run(kind, folder: folder, mode: mode, deadline: deadline)) }
+            }
+            var all: [(CloudKind, Result<CloudMirror.Summary, Error>?)] = []
+            for await one in group { all.append(one) }
+            return all
+        }
         var pulled = 0
-        for kind in cloud.connected {
-            guard let result = await cloud.run(kind, folder: folder, mode: mode, deadline: deadline) else { continue }
+        for (kind, result) in results {
+            guard let result else { continue }
             switch result {
             case .success(let summary):
                 pulled += summary.pulled

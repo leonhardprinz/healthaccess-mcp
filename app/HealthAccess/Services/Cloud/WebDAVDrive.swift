@@ -58,6 +58,23 @@ actor WebDAVDrive: CloudDrive {
         made.insert(directory)
     }
 
+    /// Looks at the folder the user named and makes the Health Access folder in it, which the app does anyway.
+    /// Every way this can fail has its own sentence.
+    func check() async throws {
+        let url = URL(string: base + "/")!
+        var request = URLRequest(url: url)
+        request.httpMethod = "PROPFIND"
+        request.setValue("0", forHTTPHeaderField: "Depth")
+        request.setValue("application/xml; charset=utf-8", forHTTPHeaderField: "Content-Type")
+        request.httpBody = Data(#"<?xml version="1.0" encoding="utf-8"?><d:propfind xmlns:d="DAV:"><d:prop><d:resourcetype/></d:prop></d:propfind>"#.utf8)
+        let (body, answer) = try await http.send(request, accept: Set(300..<600))
+        if let problem = CloudCheck.webdav(answer.statusCode, body: body, url: url) { throw problem }
+        var make = URLRequest(url: address(""))
+        make.httpMethod = "MKCOL"
+        let (_, made) = try await http.send(make, accept: Set(300..<600))
+        if let problem = CloudCheck.makeFolder(made.statusCode, host: url.host ?? "The server") { throw problem }
+    }
+
     func put(_ data: Data, at path: String, known: RemoteRef?) async throws -> RemoteRef {
         try await ensure(CloudPath.split(path).directory)
         var request = URLRequest(url: address(path))

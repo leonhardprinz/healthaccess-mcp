@@ -45,33 +45,52 @@ struct ConfirmSheet: View {
     @Environment(AppModel.self) private var model
     let confirmation: AppModel.Confirmation
     @State private var busy = false
+    @State private var problem: String?
+    @State private var task: Task<Void, Never>?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text(confirmation.title).font(.title3.weight(.semibold)).fixedSize(horizontal: false, vertical: true)
-            Text(confirmation.detail).font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: 0)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    if let problem {
+                        Label(problem, systemImage: "exclamationmark.circle.fill")
+                            .font(.subheadline.weight(.medium)).foregroundStyle(Color.signal)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityIdentifier("confirmProblem")
+                    }
+                    Text(confirmation.detail).font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .scrollBounceBehavior(.basedOnSize)
             Button {
                 busy = true
-                Task {
-                    await confirmation.action()
-                    model.confirmation = nil
+                problem = nil
+                task = Task {
+                    let trouble = await confirmation.attempt()
+                    if Task.isCancelled { return }
+                    busy = false
+                    if let trouble { problem = trouble } else { model.confirmation = nil }
                 }
             } label: {
                 HStack(spacing: 8) {
                     if busy { ProgressView().tint(.white) }
-                    Text(busy ? "Working…" : confirmation.confirmTitle)
+                    Text(busy ? confirmation.busyTitle : problem == nil ? confirmation.confirmTitle : "Try again")
                 }
                 .frame(maxWidth: .infinity)
             }
             .buttonStyle(.borderedProminent)
             .controlSize(.large)
             .disabled(busy)
-            Button("Cancel") { model.confirmation = nil }
+            Button(problem == nil ? "Cancel" : "Change the details") {
+                task?.cancel()
+                model.confirmation = nil
+            }
                 .buttonStyle(.bordered)
                 .controlSize(.large)
                 .frame(maxWidth: .infinity)
-                .disabled(busy)
+                .disabled(busy && !confirmation.canStop)
         }
         .padding(24)
         .presentationDetents([.medium, .large])

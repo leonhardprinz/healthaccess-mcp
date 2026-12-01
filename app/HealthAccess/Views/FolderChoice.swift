@@ -49,7 +49,7 @@ enum FolderChoiceCopy {
     static let drivesTitle = "A cloud drive"
 
     static func drivesLine(_ drives: [String]) -> String {
-        "\(Format.list(drives, last: "or")). The app keeps your files on this iPhone and uploads them to your drive."
+        "\(Format.list(drives, last: "or")). The app keeps your files on this iPhone and uploads them to your drive, or to several."
     }
 }
 

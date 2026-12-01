@@ -45,7 +45,7 @@ struct CloudSection: View {
             } header: {
                 SectionTitle("Cloud upload")
             } footer: {
-                Text("For storage apps that you can't pick as a folder. Health Access uploads your folder to them itself, from this phone straight to your own account.")
+                Text("For storage apps that you can't pick as a folder. Health Access uploads your folder to them itself, from this phone straight to your own account. You can connect several at once. Each one gets its own copy.")
             }
         }
     }
@@ -156,7 +156,7 @@ struct CloudView: View {
                 if let error = status.lastError, !status.busy {
                     Text(error).font(.footnote).foregroundStyle(Color.signal).fixedSize(horizontal: false, vertical: true)
                 }
-                if let result = model.results[key] { ResultLine(result: result, undoKey: key) }
+                if status.connected || kind.access == .signIn, let result = model.results[key] { ResultLine(result: result, undoKey: key) }
                 if !status.connected || status.needsSignIn {
                     if kind.access == .signIn {
                         Button(status.needsSignIn ? "Connect again" : "Connect \(kind.name)") { model.requestCloudConnect(kind) }
@@ -218,6 +218,8 @@ struct CloudForm: View {
     @Environment(AppModel.self) private var model
     let kind: CloudKind
     @State private var values: [String: String] = [:]
+    /// What is wrong with what was typed, found before anything is sent.
+    @State private var problem: String?
 
     private struct Field: Identifiable {
         let id: String
@@ -253,13 +255,25 @@ struct CloudForm: View {
         var filled = values.mapValues { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.value.isEmpty }
         if kind == .s3, filled["prefix"] == nil { filled["prefix"] = "health-access" }
         UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+        if let address = filled["address"], !address.contains("://") {
+            filled["address"] = "https://" + address
+            values["address"] = filled["address"]
+        }
+        model.results["cloud:\(kind.rawValue)"] = nil
+        do {
+            if kind == .webdav { _ = try WebDAVDrive.validate(filled["address"] ?? "") } else { _ = try S3Target.make(filled) }
+            problem = nil
+        } catch {
+            problem = error.localizedDescription
+            return
+        }
         model.requestCloudConnect(kind, fields: filled)
     }
 
     var body: some View {
         Section {
             ForEach(fields) { field in
-                let binding = Binding(get: { values[field.id] ?? "" }, set: { values[field.id] = $0 })
+                let binding = Binding(get: { values[field.id] ?? "" }, set: { values[field.id] = $0; problem = nil })
                 VStack(alignment: .leading, spacing: 2) {
                     Text(field.optional ? "\(field.label) (optional)" : field.label).font(.footnote).foregroundStyle(.secondary)
                     Group {
@@ -273,6 +287,10 @@ struct CloudForm: View {
                 }
             }
             Button("Connect", action: connect).disabled(!complete)
+            if let text = problem ?? model.results["cloud:\(kind.rawValue)"].flatMap({ $0.kind == .failed ? $0.text : nil }) {
+                Label(text, systemImage: "exclamationmark.circle.fill")
+                    .font(.subheadline).foregroundStyle(Color.signal).fixedSize(horizontal: false, vertical: true)
+            }
             if !complete {
                 Text("Fill in \(Format.list(missing, last: "and")) first. Then Connect works.")
                     .font(.footnote).foregroundStyle(.secondary)
@@ -306,6 +324,13 @@ struct CloudStatusRows: View {
                     InfoRow(symbol: trouble ? "exclamationmark.icloud" : status.busy ? "arrow.up.circle" : "checkmark.icloud",
                             tint: trouble ? .signal : status.busy ? .accentColor : .green,
                             title: "Upload to \(kind.name)", line: status.lastError.map { status.busy ? CloudCopy.line(status, kind: kind) : $0 } ?? CloudCopy.line(status, kind: kind))
+                }
+            }
+            let more = model.cloud.kinds.filter { !model.cloud.state($0).connected }
+            if !more.isEmpty {
+                NavigationLink { CloudList() } label: {
+                    InfoRow(symbol: "plus.circle", tint: .accentColor, title: "Add another drive",
+                            line: "\(Format.list(more.map(\.name), last: "or")). Each drive gets its own copy.")
                 }
             }
         }

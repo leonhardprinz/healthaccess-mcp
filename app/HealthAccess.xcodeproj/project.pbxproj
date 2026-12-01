@@ -28,6 +28,7 @@
 		3749C24E0415FF829E26B282 /* HealthService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 06A9791BC13DC09C2D8A9BD9 /* HealthService.swift */; };
 		37F8C4BFD563F5A302C098C7 /* NetworkLedger.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2B34DD9E1FC795328834D838 /* NetworkLedger.swift */; };
 		3832CC996EA48C2F827A15A9 /* SleepNights.swift in Sources */ = {isa = PBXBuildFile; fileRef = 211D7D544CB172350F9588C0 /* SleepNights.swift */; };
+		3C94723BB76300A1D3D9F813 /* TwoDrivesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9A392F4395182C091F5F5489 /* TwoDrivesTests.swift */; };
 		4086662DE49686FB73B72311 /* DiskLog.swift in Sources */ = {isa = PBXBuildFile; fileRef = E711C6ACA246ECB2DB2DCFB5 /* DiskLog.swift */; };
 		459437576E4573257462881B /* PlansView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 05C01E7828B330F6EE2450E3 /* PlansView.swift */; };
 		45D6BCC4843DDB98B06DFD01 /* RatingStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 35C223A7C8847F666E79B4E7 /* RatingStore.swift */; };
@@ -49,6 +50,7 @@
 		78E923E6593F1A8907B30495 /* CloudCenter.swift in Sources */ = {isa = PBXBuildFile; fileRef = B37670290ACD50F2E747406B /* CloudCenter.swift */; };
 		7C1474816ED3AAEEE7831310 /* DayExporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 559AA54A15A2CB226CDBFB5D /* DayExporter.swift */; };
 		82D34F5E32EDCF1308613D90 /* JSONBuilder.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC2254EB77240D9CA6EE19A0 /* JSONBuilder.swift */; };
+		839F9268781F64D6695250B1 /* CloudCheck.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB6524690E8E7821EA24FAB6 /* CloudCheck.swift */; };
 		8444BB36D42E8D04AA309E50 /* VitalsExporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C762F3F3DFF74ECA993B49C /* VitalsExporter.swift */; };
 		87AE23FA7DFD046BD83D6EB7 /* CloudTypes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 36FA808A2B8E6756D4D75FE4 /* CloudTypes.swift */; };
 		87DDE97BE7A9A68263DAAAF0 /* SplitMath.swift in Sources */ = {isa = PBXBuildFile; fileRef = EA67B7B93069FF970C6BB0C1 /* SplitMath.swift */; };
@@ -157,9 +159,11 @@
 		9078C2ADF7E65EDD8A5FF963 /* SetupMessage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SetupMessage.swift; sourceTree = "<group>"; };
 		93E7581397C82A0D1FEA40E3 /* MoreCloudTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MoreCloudTests.swift; sourceTree = "<group>"; };
 		98067AB607CFA4AD967C455D /* HealthQueries.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthQueries.swift; sourceTree = "<group>"; };
+		9A392F4395182C091F5F5489 /* TwoDrivesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TwoDrivesTests.swift; sourceTree = "<group>"; };
 		A07BBDE31D98E2854A983A50 /* AppModel+Backlog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AppModel+Backlog.swift"; sourceTree = "<group>"; };
 		A24CDE279777926B5B0FE222 /* IndexBuilder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IndexBuilder.swift; sourceTree = "<group>"; };
 		AA725DC8468744DEE2CB31C4 /* DriveInterest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DriveInterest.swift; sourceTree = "<group>"; };
+		AB6524690E8E7821EA24FAB6 /* CloudCheck.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CloudCheck.swift; sourceTree = "<group>"; };
 		AD25E2A91DF039308CF4D5FC /* Components.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Components.swift; sourceTree = "<group>"; };
 		B12BDA95DC1262C04DD88346 /* FolderStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FolderStore.swift; sourceTree = "<group>"; };
 		B37670290ACD50F2E747406B /* CloudCenter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CloudCenter.swift; sourceTree = "<group>"; };
@@ -295,6 +299,7 @@
 			children = (
 				BE09F7BB32D816D9E519DEE7 /* CloudTests.swift */,
 				93E7581397C82A0D1FEA40E3 /* MoreCloudTests.swift */,
+				9A392F4395182C091F5F5489 /* TwoDrivesTests.swift */,
 			);
 			path = HealthAccessTests;
 			sourceTree = "<group>";
@@ -304,6 +309,7 @@
 			children = (
 				455A5CF81F84937F9261B54F /* BoxDrive.swift */,
 				B37670290ACD50F2E747406B /* CloudCenter.swift */,
+				AB6524690E8E7821EA24FAB6 /* CloudCheck.swift */,
 				1C5C03DE7D8BB4DCABB9709E /* CloudHTTP.swift */,
 				F94BFF2638759E6B2ABEAAF6 /* CloudMirror.swift */,
 				36FA808A2B8E6756D4D75FE4 /* CloudTypes.swift */,
@@ -478,6 +484,7 @@
 			files = (
 				53656286426349BAEEED3941 /* CloudTests.swift in Sources */,
 				892FB48A8ED302149B477870 /* MoreCloudTests.swift in Sources */,
+				3C94723BB76300A1D3D9F813 /* TwoDrivesTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -498,6 +505,7 @@
 				CC9230B40A57E7C030AA9A89 /* CatalogBuilder.swift in Sources */,
 				0D848165DFEB465C0FC7CC1D /* ClientStore.swift in Sources */,
 				78E923E6593F1A8907B30495 /* CloudCenter.swift in Sources */,
+				839F9268781F64D6695250B1 /* CloudCheck.swift in Sources */,
 				9A9C6496CA7093D905F38F49 /* CloudHTTP.swift in Sources */,
 				F9AD9BE4578357F9150AEAAD /* CloudMirror.swift in Sources */,
 				87AE23FA7DFD046BD83D6EB7 /* CloudTypes.swift in Sources */,
@@ -598,7 +606,7 @@
 				CODE_SIGN_ENTITLEMENTS = HealthAccess/HealthAccess.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 38;
+				CURRENT_PROJECT_VERSION = 39;
 				DEVELOPMENT_TEAM = 72995T7U66;
 				ENABLE_USER_SCRIPT_SANDBOXING = YES;
 				INFOPLIST_FILE = HealthAccess/Info.plist;
@@ -606,7 +614,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.1.0;
+				MARKETING_VERSION = 1.1.1;
 				PRODUCT_BUNDLE_IDENTIFIER = com.healthaccessmcp.app;
 				PRODUCT_MODULE_NAME = HealthAccess;
 				PRODUCT_NAME = "Health Access";
@@ -681,7 +689,7 @@
 				CODE_SIGN_ENTITLEMENTS = HealthAccess/HealthAccess.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 38;
+				CURRENT_PROJECT_VERSION = 39;
 				DEVELOPMENT_TEAM = 72995T7U66;
 				ENABLE_USER_SCRIPT_SANDBOXING = YES;
 				INFOPLIST_FILE = HealthAccess/Info.plist;
@@ -689,7 +697,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.1.0;
+				MARKETING_VERSION = 1.1.1;
 				PRODUCT_BUNDLE_IDENTIFIER = com.healthaccessmcp.app;
 				PRODUCT_MODULE_NAME = HealthAccess;
 				PRODUCT_NAME = "Health Access";
