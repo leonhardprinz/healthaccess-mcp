@@ -2,6 +2,10 @@
 
 Versions are one number for everything: the app's `MARKETING_VERSION`, the Rust crates and the npm packages (`scripts/bump-version.sh`). The app's build number counts up on its own. Dates are Europe/Ljubljana.
 
+## 1.1.2, 2026-12-04: the registry entry names the repository (server and npm only)
+
+No code change. The entry in the official MCP registry now carries the repository URL, which the GitHub MCP Registry reads. The registry never changes a published version, so this needed a new one. The app stays at 1.1.1 (build 39) until its next release.
+
 ## 1.1.1 (app build 39), 2026-12-01: several drives at once, and a server that does not answer says so
 
 ### Fixed

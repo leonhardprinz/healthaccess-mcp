@@ -4,12 +4,16 @@
   "title": "Health Access MCP",
   "description": "Apple Health and Apple Watch workouts for your AI, from local files. Plans go back to the Watch.",
   "websiteUrl": "https://healthaccessmcp.com",
-  "version": "1.1.1",
+  "repository": {
+    "url": "https://github.com/leonhardprinz/healthaccess-mcp",
+    "source": "github"
+  },
+  "version": "1.1.2",
   "packages": [
     {
       "registryType": "npm",
       "identifier": "healthaccess-mcp",
-      "version": "1.1.1",
+      "version": "1.1.2",
       "transport": {
         "type": "stdio"
       },
