@@ -76,9 +76,10 @@ Every screen is a standard `List` with `.insetGrouped` style and system sections
 **Import**, "Import workout plans" / "AI-written plans, scheduled on your Watch."
 
 - **Status tile**: "Up to date" with a green check and "1 on your Watch · checked 2 min ago", or orange "1 plan waiting" / "Tap Put on Watch below, or turn on Automatic.", or "Folder missing" with Pick folder.
+- **Latest plan**: the plan your AI wrote last (by `created_at`), on its own: where it stands ("On your Watch for Tue 8 Dec at 12:00."), whether Apple's schedule still holds it, and Put on Watch (again), Apple's preview, Share as file (`.workout`) and See parts. It is left out of the lists below.
 - **Folder**: `<folder> / plans`, opens the plans folder in Files.
 - **Your AI**: the same connection row as Export.
-- **Sync to Watch**: the Automatic switch, "Put new plans on my Watch automatically", off by default and confirmed once when switched on.
+- **Sync to Watch**: the Automatic switch, "Put new plans on my Watch automatically", off by default and confirmed once when switched on. Under it, Tidy the Watch (on by default): after each Put on Watch, older plans leave the Watch; plans ahead and the last one before now stay, and the ones that leave get `cancelled`.
 - **Waiting for you**: one row per plan without a status file, "Your AI wrote S12" · "1,200 m · 5 parts · about 38 min" · "For Thu 14 May at 07:00, the time in the plan." with Put on Watch and See parts. Failed plans stay here with the error.
 - **On your Watch**: scheduled plans still ahead, "Workout app → Scheduled, for Wed 28 Oct at 17:00." with Remove from Watch and See parts. **Earlier**: past and removed plans. **Could not read**: plan files that fail validation, with the reason.
 - **Ideas for your AI**: the five Import prompts, same list-and-page pattern.

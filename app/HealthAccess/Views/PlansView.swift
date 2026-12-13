@@ -18,6 +18,17 @@ struct PlansView: View {
                     Text(plansExplainer)
                 }
 
+                let latest = model.latestPlan
+                if let latest {
+                    Section {
+                        LatestPlanCard(item: latest)
+                    } header: {
+                        SectionTitle("Latest plan")
+                    } footer: {
+                        Text("Apple's preview and the file add the workout without a date, in the Workout app under its sport. Health Access cannot take those off the Watch again: swipe left on them there.")
+                    }
+                }
+
                 Section {
                     FolderRow(subfolder: "plans", pickFolder: { pickFolder() })
                 } header: {
@@ -41,15 +52,25 @@ struct PlansView: View {
                                     : "Off. You tap Put on Watch for each plan.")
                     }
                     if let result = model.results["auto"] { ResultLine(result: result, undoKey: "auto") }
+                    Toggle(isOn: Binding(get: { model.settings.tidyWatch }, set: { on in
+                        model.settings.tidyWatch = on
+                        model.log("tidy the Watch \(on ? "on" : "off")", .plan)
+                    })) {
+                        InfoRow(symbol: "tray.and.arrow.up", tint: .accentColor,
+                                title: "Tidy the Watch",
+                                line: model.settings.tidyWatch
+                                    ? "Only plans ahead and the last one stay on the Watch."
+                                    : "Off. Old plans stay on the Watch.")
+                    }
                 } header: {
                     SectionTitle("Sync to Watch")
                 } footer: {
-                    Text("Automatic runs when the app opens or iOS wakes it, within hours. Pull down to check now.")
+                    Text("Automatic runs when the app opens or iOS wakes it, within hours. Pull down to check now. The tidy runs each time a plan goes onto the Watch.")
                 }
 
-                let waiting = model.needsYou
-                let onWatch = model.plansOnWatch
-                let earlier = model.plansEarlier
+                let waiting = model.needsYou.filter { $0.id != latest?.id }
+                let onWatch = model.plansOnWatch.filter { $0.id != latest?.id }
+                let earlier = model.plansEarlier.filter { $0.id != latest?.id }
                 if !waiting.isEmpty {
                     Section {
                         ForEach(waiting) { PlanRow(item: $0) }
@@ -84,7 +105,7 @@ struct PlansView: View {
                         SectionTitle("Could not read")
                     }
                 }
-                if waiting.isEmpty && onWatch.isEmpty && earlier.isEmpty && invalid.isEmpty {
+                if latest == nil && waiting.isEmpty && onWatch.isEmpty && earlier.isEmpty && invalid.isEmpty {
                     Section {
                         InfoRow(symbol: "tray", tint: .secondary, title: "No workout plans yet",
                                 line: "Ask your AI for a workout plan. Say which day and time.")
@@ -108,6 +129,7 @@ struct PlansView: View {
             .brandGround()
             .toolbar(.hidden, for: .navigationBar)
             .refreshable { await model.checkPlansNow() }
+            .task { await model.refreshWatchSchedule() }
             .navigationDestination(for: HomeRoute.self) { route in
                 switch route {
                 case .settings: SettingsView()
@@ -231,5 +253,75 @@ struct ScheduledPlanRow: View {
             guard let when, let date = item.status?.scheduledFor else { return "On your Watch." }
             return date > Date() ? "Workout app → Scheduled, for \(when)." : "Was on your Watch for \(when)."
         }
+    }
+}
+
+/// The plan your AI wrote last, on its own: where it stands, whether Apple's schedule still holds it, and every way
+/// to get it onto the Watch again (put on again, Apple's preview, the workout file).
+struct LatestPlanCard: View {
+    @Environment(AppModel.self) private var model
+    let item: PlanItem
+
+    private var key: String { "plan:\(item.id)" }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(item.name).font(.headline)
+                Spacer()
+                if let doc = item.doc { Text(doc.sportWords).font(.subheadline).foregroundStyle(.secondary) }
+            }
+            if let doc = item.doc { Text(doc.summaryLine).font(.subheadline).foregroundStyle(.secondary) }
+            if let result = model.results[key] {
+                ResultLine(result: result, undoKey: key)
+                AutoOfferLine(key: key)
+            } else {
+                Text(stateLine).font(.footnote).foregroundStyle(.secondary)
+                if let check = scheduleLine { Text(check).font(.footnote).foregroundStyle(.secondary) }
+            }
+            HStack(spacing: 8) {
+                Button(item.state == .scheduled ? "Put on Watch again" : "Put on Watch") { model.requestPutAgain(item) }
+                    .buttonStyle(.borderedProminent)
+                    .fixedSize()
+                Button("Apple's preview") { model.requestPreview(item) }
+                    .buttonStyle(.bordered)
+                    .fixedSize()
+            }
+            HStack(spacing: 8) {
+                Button("Share as file") { Task { await model.shareWorkoutFile(item) } }
+                    .buttonStyle(.bordered)
+                    .fixedSize()
+                NavigationLink(value: HomeRoute.parts(item)) { Text("See parts") }
+                    .buttonStyle(.bordered)
+                    .fixedSize()
+            }
+        }
+        .padding(.vertical, 4)
+    }
+
+    private var stateLine: String {
+        let when = item.status?.scheduledFor.map { Format.dayTime($0) }
+        switch item.state {
+        case .pending:
+            return "Not on your Watch yet."
+        case .failed:
+            return "Could not put it on your Watch: \(item.status?.error ?? "unknown error")"
+        case .cancelled:
+            return when.map { "Removed from your Watch. Was for \($0)." } ?? "Removed from your Watch."
+        case .scheduled:
+            if item.status?.method == "preview" { return "Added through Apple's preview, without a date." }
+            guard let when, let date = item.status?.scheduledFor else { return "On your Watch." }
+            return date > Date() ? "On your Watch for \(when)." : "Was on your Watch for \(when)."
+        case .invalid:
+            return item.parseError ?? "Could not read it."
+        }
+    }
+
+    /// What Apple's scheduler says right now, for a plan the app scheduled. If the Watch does not show a plan the
+    /// scheduler holds, the Watch has not got it: Put on Watch again sends it anew.
+    private var scheduleLine: String? {
+        guard item.state == .scheduled, item.status?.method == "schedule", let check = model.onSchedule(item) else { return nil }
+        if check.held { return "Apple's schedule has it. Not on the Watch? Put it on again." }
+        return "Apple's schedule no longer has it. Put it on again."
     }
 }

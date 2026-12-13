@@ -171,8 +171,11 @@ extension HealthService {
     }
 
     /// Throws when Health is locked (iOS locks it with the phone). One one-row query.
+    /// No answer within 15 s throws `Deadline.TimedOut`, so a stuck Health does not hold the sync forever.
     func probe() async throws {
-        _ = try await sorted(HKQuantityType(.stepCount), predicate: nil, limit: 1, ascending: false)
+        _ = try await Deadline.run("Health check", seconds: 15) { [self] in
+            try await sorted(HKQuantityType(.stepCount), predicate: nil, limit: 1, ascending: false).count
+        }
     }
 
     /// Workouts that started in `from ..< to`, newest first. The history import walks them back from the sync's window.

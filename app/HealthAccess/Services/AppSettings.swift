@@ -102,6 +102,8 @@ final class AppSettings {
     var autoPutOnWatch: Bool { didSet { d.set(autoPutOnWatch, forKey: Self.key("autoPutOnWatch")) } }
     /// The first Put on Watch by hand offers Automatic once, under its result. Never again after that.
     var autoOffered: Bool { didSet { d.set(autoOffered, forKey: Self.key("autoOffered")) } }
+    /// Plans tab: after each Put on Watch, older plans leave the Watch. Everything ahead stays, plus the last one. On by default.
+    var tidyWatch: Bool { didSet { d.set(tidyWatch, forKey: Self.key("tidyWatch")) } }
     /// Last time new sleep woke the app while it was closed.
     var lastSleepWake: Date? { didSet { d.set(lastSleepWake, forKey: Self.key("lastSleepWake")) } }
     /// Last time the Shortcuts action asked for a sync.
@@ -149,6 +151,7 @@ final class AppSettings {
         supportCardRemoved = d.bool(forKey: Self.key("supportCardRemoved"))
         autoPutOnWatch = d.bool(forKey: Self.key("autoPutOnWatch"))
         autoOffered = d.bool(forKey: Self.key("autoOffered"))
+        tidyWatch = d.object(forKey: Self.key("tidyWatch")) as? Bool ?? true
         lastSleepWake = d.object(forKey: Self.key("lastSleepWake")) as? Date
         lastShortcutRun = d.object(forKey: Self.key("lastShortcutRun")) as? Date
         sleepByNight = d.bool(forKey: Self.key("sleepByNight"))

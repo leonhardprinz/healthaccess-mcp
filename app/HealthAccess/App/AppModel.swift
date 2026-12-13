@@ -63,10 +63,15 @@ final class AppModel {
     var undo: UndoToken?
     /// The plan row that offers Automatic under its result: the first plan put on the Watch by hand, once.
     var autoOfferKey: String?
+    /// What Apple's scheduler holds for this app, read when the Import tab shows and after each change. Nil where
+    /// WorkoutKit does not work (the simulator) or before the first read.
+    var watchSchedule: [PlanInstaller.ScheduledEntry]?
 
     @ObservationIgnored private var launched = false
     /// A sync that is waiting for the running one to end before it runs itself.
     @ObservationIgnored private var syncQueued = false
+    /// What the running sync does now. The watchdog names it in the log when a sync takes over a minute.
+    @ObservationIgnored private var syncStep = ""
     @ObservationIgnored private var followUp: (@MainActor () -> Void)?
     @ObservationIgnored private var undoTimer: Task<Void, Never>?
     @ObservationIgnored private var unlockObserver: NSObjectProtocol?
@@ -211,6 +216,19 @@ final class AppModel {
     }
 
     var plansInvalid: [PlanItem] { plans.filter { $0.state == .invalid } }
+
+    /// The plan your AI wrote last (by `created_at`), shown on its own at the top of the Import tab.
+    var latestPlan: PlanItem? {
+        plans.filter { $0.doc != nil }.max { ($0.doc?.createdAt ?? .distantPast) < ($1.doc?.createdAt ?? .distantPast) }
+    }
+
+    /// Whether Apple's scheduler holds this plan now, and for when. Nil when that is not known.
+    func onSchedule(_ item: PlanItem) -> (held: Bool, date: Date?)? {
+        guard let watchSchedule else { return nil }
+        guard let id = item.status?.workoutkitId.flatMap(UUID.init(uuidString:)) else { return (false, nil) }
+        let entry = watchSchedule.first { $0.id == id }
+        return (entry != nil, entry?.date)
+    }
 
     /// The most recently seen AI, when one was seen within 7 days.
     var connectedClient: ClientInfo? {
@@ -644,7 +662,15 @@ final class AppModel {
             return false
         }
         log("sync start (\(trigger.label))", tag)
+        syncStep = "reading new workouts"
+        let watchdog = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(60))
+            guard !Task.isCancelled, let self else { return }
+            self.log("sync still running after 60 s, at: \(self.syncStep)", tag)
+        }
+        defer { watchdog.cancel() }
         var newCount = 0
+        var skipped = 0   // workouts Apple gave no answer for: the anchor stays, so the next sync tries them again
         var freshest: WorkoutDoc?   // the newest workout of this run that ended within two days: the one worth announcing
         var freshCount = 0
         var exportedEfforts: [String: Int] = [:]
@@ -666,8 +692,16 @@ final class AppModel {
             for workout in delta.added.sorted(by: { $0.startDate < $1.startDate }) {
                 let uuid8 = String(workout.uuid.uuidString.prefix(8))
                 if existing.contains(where: { $0.hasSuffix("_\(uuid8).json") }) { continue } // never overwrite: ratings live there
-                let built = try await exporter.build(for: workout, plans: lookup)
-                try await health.probe()   // locked while reading: stop before a half-empty session file is kept for good
+                syncStep = "workout \(uuid8)"
+                let built: WorkoutExporter.Built
+                do {
+                    built = try await exporter.build(for: workout, plans: lookup)
+                    try await health.probe()   // locked while reading: stop before a half-empty session file is kept for good
+                } catch let timeout as Deadline.TimedOut {
+                    skipped += 1
+                    log("workout \(uuid8) skipped for now: \(timeout.localizedDescription). The next sync tries it again.", tag)
+                    continue
+                }
                 let (name, doc) = try Self.writeWorkout(built, folder: folder)
                 newCount += 1
                 if started.timeIntervalSince(workout.endDate) < 48 * 3600 {
@@ -676,6 +710,9 @@ final class AppModel {
                 }
                 if let effort = doc.effort { exportedEfforts[doc.id] = effort }
                 log("wrote \(name)\(doc.effort.map { ", Apple effort \($0)" } ?? "")\(built.route == nil ? "" : " + route")", tag)
+                if !built.slowSteps.isEmpty {
+                    log("\(name) has no \(built.slowSteps.joined(separator: ", ")): Apple gave no answer within \(Int(WorkoutExporter.stepLimit)) s", tag)
+                }
                 if started.timeIntervalSince(workout.endDate) < WorkoutExporter.recoveryWindow {
                     var pending = settings.recoveryPending
                     pending[doc.id] = workout.endDate
@@ -688,15 +725,20 @@ final class AppModel {
                 log("folder changed during the sync; starting again in the new one", tag)
                 return false
             }
-            settings.workoutAnchor = HealthService.archive(delta.anchor)
+            if skipped == 0 { settings.workoutAnchor = HealthService.archive(delta.anchor) }
             for (id, effort) in exportedEfforts { rememberAppleEffort(effort, for: id) }
 
+            syncStep = "late heart rate"
             await patchLateHeartRate(exporter: exporter, folder: folder, tag: tag)
+            syncStep = "late samples"
             await patchLateSamples(exporter: exporter, folder: folder, tag: tag)
+            syncStep = "late splits"
             await patchLateSplits(exporter: exporter, folder: folder, tag: tag)
+            syncStep = "Apple effort"
             await recheckAppleEffort(folder: folder, tag: tag)
 
             // The catalog first when it is due, so the day files only query types that have data.
+            syncStep = "catalog"
             if settings.lastCatalogAt.map({ started.timeIntervalSince($0) > 24 * 3600 }) ?? true {
                 await writeCatalog(folder: folder, tag: tag)
             }
@@ -704,6 +746,7 @@ final class AppModel {
             let today = DayRanges.number(of: started)
             queueDaysSinceLastSync(today: today)
             let yesterday = Calendar.current.date(byAdding: .day, value: -1, to: started) ?? started
+            syncStep = "vitals"
             let vitalsWritten = await VitalsExporter(health: health).export(days: [yesterday, started], folder: folder) { [weak self] message in
                 await self?.log(message, .vitals)
             }
@@ -711,6 +754,7 @@ final class AppModel {
             var daysFailed = false
             let exporter2 = dayExporter(folder: folder)
             for day in [yesterday, started] {
+                syncStep = "day \(HealthAccessJSON.dayString(day))"
                 do {
                     if try await exporter2.exportDay(day, folder: folder) == .written { daysWritten += 1 }
                 } catch {
@@ -728,6 +772,7 @@ final class AppModel {
                 // Woken while closed: a few seconds of the queue now, the rest when the app is opened.
                 daysWritten += await drainDays(.pending, folder: folder, deadline: Date().addingTimeInterval(5), insideSync: true) { true }
             }
+            syncStep = "profile and ECG"
             if (try? ProfileExporter.export(health: health, folder: folder)) == true { log("profile.json written", tag) }
             let ecg = await ECGExporter(health: health).export(folder: folder, includeVoltage: settings.includeECGVoltage) { [weak self] message in
                 await self?.log(message, .error)
@@ -1191,7 +1236,7 @@ final class AppModel {
             title: "Put \(doc.name) on your Watch for \(Format.dayTime(timing.date))",
             detail: "This schedules the workout in the Watch's Workout app, under Scheduled, and writes plans/\(item.id).status.json. \(timing.source == .plan ? "The time comes from the plan." : "The plan has no time ahead, so it goes to the next morning.")",
             confirmTitle: "Put on Watch") { [weak self] in
-                await self?.putOnWatch(item, at: timing.date)
+                await self?.putOnWatch(item, at: timing.date, fresh: true)
             }
     }
 
@@ -1201,6 +1246,7 @@ final class AppModel {
         await runCloud(.plansOnly, deadline: Date().addingTimeInterval(20))
         rescanPlans()
         await autoPutOnWatchIfOn()
+        await refreshWatchSchedule()
         let new = plans.filter { !before.contains($0.id) }.count
         let waiting = plans.filter { $0.state == .pending }.count
         var text = "Checked \(Format.clock(Date())). "
@@ -1286,15 +1332,82 @@ final class AppModel {
                     self.results[key] = ActionResult(kind: .failed, text: error.localizedDescription, at: Date())
                 }
                 self.rescanPlans()
+                await self.refreshWatchSchedule()
                 self.writeBriefing()
             }
     }
 
-    private func putOnWatch(_ item: PlanItem, at date: Date) async {
+    /// Put on Watch again: the plan's own time while it is still ahead, otherwise the next full minute after two
+    /// minutes from now, so the workout is on the Watch today.
+    func againDate(for doc: PlanDoc, now: Date = Date()) -> Date {
+        if let at = doc.scheduledFor, at > now.addingTimeInterval(60) { return at }
+        let soon = now.addingTimeInterval(120).timeIntervalSinceReferenceDate
+        return Date(timeIntervalSinceReferenceDate: (soon / 60).rounded(.up) * 60)
+    }
+
+    /// The latest plan's quick way back: takes it off Apple's schedule and puts it on again, so the Watch gets it
+    /// anew. For a plan that never arrived on the Watch, or one that left it.
+    func requestPutAgain(_ item: PlanItem) {
+        guard let doc = item.doc else { return }
+        let date = againDate(for: doc)
+        let tidy = settings.tidyWatch ? " Older plans leave the Watch. Plans ahead and the last one stay." : ""
+        confirmation = Confirmation(
+            title: "Put \(doc.name) on your Watch\(item.state == .scheduled ? " again" : ""), for \(Format.dayTime(date))",
+            detail: "\(item.state == .scheduled ? "This takes the workout off the Watch's schedule and puts it back, so the Watch gets it fresh." : "This schedules the workout in the Watch's Workout app.") It writes plans/\(item.id).status.json.\(tidy)",
+            confirmTitle: "Put on Watch") { [weak self] in
+                await self?.putOnWatch(item, at: date, fresh: true)
+            }
+    }
+
+    /// The plan as Apple's own workout file, in the share sheet: AirDrop it, save it to Files, or open it on an iPhone
+    /// for Add to Watch. The file gets its own WorkoutKit id, so it never replaces the scheduled one; a workout run from
+    /// it still joins the plan by its steps.
+    func shareWorkoutFile(_ item: PlanItem) async {
+        guard let doc = item.doc else { return }
+        do {
+            let built = try PlanInstaller.build(doc)
+            let url = try await PlanInstaller.workoutFile(WorkoutPlan(built.plan.workout, id: UUID()), name: doc.name)
+            log("plan \(doc.name) shared as a workout file", .plan)
+            shareItems = ShareItems(items: [url])
+        } catch {
+            results["plan:\(item.id)"] = ActionResult(kind: .failed, text: "Could not make the workout file: \(error.localizedDescription)", at: Date())
+        }
+    }
+
+    /// Reads Apple's schedule for the Import tab.
+    func refreshWatchSchedule() async {
+        guard PlanInstaller.isSupported else { watchSchedule = nil; return }
+        watchSchedule = await PlanInstaller.scheduledEntries()
+    }
+
+    /// After a plan went onto the Watch: older plans leave it (see `PlanInstaller.tidySelection`), and their status
+    /// files say cancelled, so your AI and the Import tab know. Off with the Tidy switch.
+    private func tidyWatch(keeping id: UUID) async {
+        guard settings.tidyWatch, let folder else { return }
+        let gone = await PlanInstaller.tidy(keep: [id])
+        guard !gone.isEmpty else { return }
+        var names: [String] = []
+        for item in plans {
+            guard let doc = item.doc, let status = item.status, status.state == "scheduled",
+                  let wk = status.workoutkitId.flatMap(UUID.init(uuidString:)), gone.contains(wk) else { continue }
+            let cancelled = PlanStatus(planId: doc.id, state: "cancelled", at: Date(), error: nil, method: status.method,
+                                       workoutkitId: status.workoutkitId, scheduledFor: status.scheduledFor)
+            do {
+                try PlanInstaller.writeStatus(cancelled, for: item, folder: folder)
+                names.append(doc.name)
+            } catch {
+                fail("status write failed: \(error.localizedDescription)")
+            }
+        }
+        let others = gone.count - names.count
+        log("tidy: \(gone.count) older plan\(gone.count == 1 ? "" : "s") left the Watch\(names.isEmpty ? "" : " (\(names.joined(separator: ", ")))")\(others > 0 ? ", \(others) without a plan file" : "")", .plan)
+    }
+
+    private func putOnWatch(_ item: PlanItem, at date: Date, fresh: Bool = false) async {
         guard let doc = item.doc else { return }
         let key = "plan:\(item.id)"
         Telemetry.shared.capture(.planPutOnWatch(method: "schedule"))
-        guard let plan = await scheduleDirect(item, at: date) else {
+        guard let plan = await scheduleDirect(item, at: date, fresh: fresh) else {
             results[key] = ActionResult(kind: .failed, text: lastError ?? "Could not put \(doc.name) on your Watch.", at: Date())
             return
         }
@@ -1310,22 +1423,26 @@ final class AppModel {
         }
     }
 
-    /// Builds the WorkoutKit plan and schedules it on the Watch at `date`. Writes the status file either way.
-    private func scheduleDirect(_ item: PlanItem, at date: Date) async -> WorkoutPlan? {
+    /// Builds the WorkoutKit plan and schedules it on the Watch at `date`. Writes the status file either way. `fresh`
+    /// takes a plan the scheduler already holds off first (Put on Watch again). Then the tidy runs.
+    private func scheduleDirect(_ item: PlanItem, at date: Date, fresh: Bool = false) async -> WorkoutPlan? {
         guard let folder, let doc = item.doc else { return nil }
         var built: PlanInstaller.Built?
         do {
             let b = try PlanInstaller.build(doc)
             built = b
             for warning in b.warnings { log("plan \(doc.name): \(warning)", .plan) }
-            if let message = await PlanInstaller.schedule(b.plan, at: date) { throw HealthAccessError(message) }
+            if let message = await PlanInstaller.schedule(b.plan, at: date, fresh: fresh) { throw HealthAccessError(message) }
             let status = PlanStatus(planId: doc.id, state: "scheduled", at: Date(), error: nil, method: "schedule",
                                     workoutkitId: b.plan.id.uuidString, scheduledFor: date)
             try PlanInstaller.writeStatus(status, for: item, folder: folder)
             Notifier.clearPlanPrompt(planID: item.id)
-            log("plan \(doc.name) on the Watch for \(Format.dayTime(date))", .plan)
+            log("plan \(doc.name) on the Watch for \(Format.dayTime(date))\(fresh ? ", again" : "")", .plan)
             Telemetry.shared.capture(.planScheduled)
             rescanPlans()
+            await tidyWatch(keeping: b.plan.id)
+            rescanPlans()
+            await refreshWatchSchedule()
             writeBriefing()
             return b.plan
         } catch {

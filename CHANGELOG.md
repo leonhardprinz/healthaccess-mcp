@@ -2,6 +2,21 @@
 
 Versions are one number for everything: the app's `MARKETING_VERSION`, the Rust crates and the npm packages (`scripts/bump-version.sh`). The app's build number counts up on its own. Dates are Europe/Ljubljana.
 
+## Unreleased (app): a stuck workout no longer stops the sync, the latest plan up top, Put on Watch again, and a tidy Watch
+
+### Fixed
+- **A workout Apple does not answer for no longer stops every sync.** A swim the Watch saved after its battery ran out (it died before End) stayed on "Syncing": one of Apple's reads for that workout never answered, the sync waited for it, and so did every sync after it, also after a restart. Each read of a workout now has 15 seconds. A part the file can do without (plan id, effort, Apple's recovery value, series, splits, route) is left out and the log names it. Without heart rate the workout waits for the next sync, and the sync carries on with the rest. A sync that runs over a minute logs the step it is at.
+- **A plan put on the Watch a second time now really goes there again.** The app skipped a plan that Apple's scheduler already held, even at another time, so "Put on Watch" for a plan whose day had passed did nothing on the Watch. The app now takes the old entry off first and schedules it fresh.
+
+### New
+- **Latest plan**, at the top of the Import tab: the plan your AI wrote last, where it stands, and whether Apple's schedule still holds it. Four ways to the Watch from there: Put on Watch (again), Apple's preview, Share as file (Apple's own `.workout` file: iOS offers it to the Fitness app, AirDrop or Files) and See parts.
+- **Tidy the Watch** (on by default, Import tab → Sync to Watch): each time a plan goes onto the Watch, older plans leave it. Everything ahead stays, and so does the last one before now, so a missed session can still be done. The Watch keeps a scheduled workout in its list long after its day, so old plans piled up there. A plan that leaves gets `cancelled` in its status file. It still joins a workout that ran from it by its id or its steps, never by time alone.
+- Pull to refresh on the Import tab also reads Apple's schedule again.
+
+### For developers
+- `Deadline.run` (Services/Deadline.swift) gives one async step a time limit, also a step that ignores cancellation; tests in `HealthAccessTests/DeadlineTests.swift`.
+- `PlanInstaller.tidySelection` decides what leaves; tests in `HealthAccessTests/WatchTidyTests.swift`. Apple's scheduler does not work on the simulator, so the tests cover the decisions and the workout file, not the schedule itself.
+
 ## 1.1.2, 2026-12-04: the registry entry names the repository (server and npm only)
 
 No code change. The entry in the official MCP registry now carries the repository URL, which the GitHub MCP Registry reads. The registry never changes a published version, so this needed a new one. The app stays at 1.1.1 (build 39) until its next release.

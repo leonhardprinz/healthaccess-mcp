@@ -2,7 +2,8 @@ import CoreLocation
 import Foundation
 import HealthKit
 
-/// A plan that reached the Watch (status `scheduled`), used to join step labels and `plan_ref`.
+/// A plan that reached the Watch (status `scheduled`, or `cancelled` after it was there), used to join step labels and
+/// `plan_ref`. `active` is false for a plan taken off the Watch again: it joins by id or steps, never by time alone.
 struct InstalledPlan: Sendable {
     let planId: String
     let name: String
@@ -10,6 +11,7 @@ struct InstalledPlan: Sendable {
     let workoutkitId: UUID?
     let scheduledFor: Date?
     let doc: PlanDoc
+    var active: Bool = true
 }
 
 struct PlanLookup: Sendable {
@@ -29,7 +31,7 @@ struct PlanLookup: Sendable {
                 .min { gap($0) < gap($1) }
         }
         let candidates = plans.compactMap { plan -> (InstalledPlan, TimeInterval)? in
-            guard PlanInstaller.exportActivity(for: plan.sport) == activity, let at = plan.scheduledFor else { return nil }
+            guard plan.active, PlanInstaller.exportActivity(for: plan.sport) == activity, let at = plan.scheduledFor else { return nil }
             let distance = abs(at.timeIntervalSince(start))
             return distance <= 2 * 3600 ? (plan, distance) : nil
         }
@@ -100,14 +102,40 @@ struct WorkoutExporter: Sendable {
         let doc: WorkoutDoc
         /// `[[t, lat, lon, alt_m, h_acc_m, speed_mps, course_deg], …]` for the sidecar, when the workout has a route.
         let route: [[Double]]?
+        /// Parts Apple gave no answer for within `stepLimit`: the file was built without them.
+        var slowSteps: [String] = []
+    }
+
+    /// The time one read of a build may take. A normal read takes a few milliseconds.
+    static let stepLimit: Double = 15
+
+    /// One read of a build with a time limit, for the parts a session file can go without. No answer or an error gives
+    /// nil; no answer also names the step in `slow`, so the sync log says what the file is missing.
+    private func optional<T: Sendable>(_ step: String, _ slow: inout [String],
+                                       _ work: @escaping @Sendable () async throws -> T?) async -> T? {
+        do {
+            return try await Deadline.run(step, seconds: Self.stepLimit, work)
+        } catch is Deadline.TimedOut {
+            slow.append(step)
+            return nil
+        } catch {
+            return nil
+        }
     }
 
     func build(for workout: HKWorkout, plans: PlanLookup) async throws -> Built {
         let code = ActivityMapping.code(for: workout)
         let end = workout.endDate
-        let allHR = try await health.heartRate(from: workout.startDate, to: end.addingTimeInterval(Self.recoveryWindow))
+        let health = self.health
+        var slow: [String] = []
+        // Heart rate is the core of the file: no answer throws `Deadline.TimedOut`, and the sync tries the workout again
+        // the next time rather than keep a file without it for good.
+        let allHR = try await Deadline.run("heart rate", seconds: Self.stepLimit) {
+            try await health.heartRate(from: workout.startDate, to: end.addingTimeInterval(Self.recoveryWindow))
+        }
         let inWorkout = allHR.filter { $0.0 <= end }
-        let planID = await health.workoutPlanID(for: workout)
+        // Without the plan id the plan still matches by its steps or its time.
+        let planID = await optional("plan id", &slow) { await health.workoutPlanID(for: workout) }
         let matched = plans.match(workoutPlanID: planID, start: workout.startDate, activity: code,
                                   steps: Self.steps(of: workout, plan: nil), distance: Self.distance(of: workout))
         let meta = workout.metadata ?? [:]
@@ -117,9 +145,9 @@ struct WorkoutExporter: Sendable {
             ?? (inWorkout.isEmpty ? nil : inWorkout.map(\.1).reduce(0, +) / Double(inWorkout.count))
         let max = hrStats?.maximumQuantity()?.doubleValue(for: HealthService.bpm) ?? inWorkout.map(\.1).max()
         // Apple's Effort samples; a failed read (not authorized, iOS 17) must not stop the export.
-        let effort = (try? await health.effortScores(for: workout)) ?? HealthService.EffortScores()
+        let effort = await optional("effort", &slow) { try await health.effortScores(for: workout) } ?? HealthService.EffortScores()
         var recovery = Self.recovery(allHR, end: end) ?? RecoveryHR(end: nil, oneMin: nil, twoMin: nil)
-        recovery.apple1min = try? await appleRecovery(for: workout)
+        recovery.apple1min = await optional("Apple recovery", &slow) { try await self.appleRecovery(for: workout) }
         let hasRecovery = recovery.end != nil || recovery.oneMin != nil || recovery.twoMin != nil || recovery.apple1min != nil
 
         var doc = WorkoutDoc(
@@ -150,18 +178,18 @@ struct WorkoutExporter: Sendable {
         doc.statistics = Self.statistics(of: workout)
         doc.totals = Self.totals(of: workout)
         doc.events = Self.events(of: workout)
-        doc.series = await series(of: workout, activity: code)
+        doc.series = await optional("series", &slow) { await self.series(of: workout, activity: code) } ?? [:]
         doc.device = Self.device(of: workout)
         doc.metadataTyped = Self.typed(meta)
         doc.workoutPlanId = planID?.uuidString
-        doc.splits = await splits(of: workout, hr: inWorkout)
+        doc.splits = await optional("splits", &slow) { await self.splits(of: workout, hr: inWorkout) }
 
         var route: [[Double]]?
-        if let points = try? await routePoints(for: workout), !points.isEmpty {
+        if let points = await optional("route", &slow, { try await self.routePoints(for: workout) }), !points.isEmpty {
             route = points
             doc.routeSummary = Self.routeSummary(points, meta: meta)
         }
-        return Built(doc: doc, route: route)
+        return Built(doc: doc, route: route, slowSteps: slow)
     }
 
     /// v0.3 entry point, kept for callers that only want the document.

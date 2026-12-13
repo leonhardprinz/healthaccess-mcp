@@ -279,18 +279,75 @@ enum PlanInstaller {
     }
 
     /// Schedules on the Watch. Returns an error message, or nil on success (verified against the scheduler's list).
-    static func schedule(_ plan: WorkoutPlan, at date: Date) async -> String? {
+    /// `fresh`: a plan the scheduler already holds is taken off first and scheduled again at `date`, so the Watch gets
+    /// it anew (Put on Watch again). Without it, a plan already there is left alone (automatic runs, a lost status file).
+    static func schedule(_ plan: WorkoutPlan, at date: Date, fresh: Bool = false) async -> String? {
         guard isSupported else { return "WorkoutKit scheduling does not work on this iPhone. Check that a Watch is paired." }
         let auth = await authorize()
         guard auth.authorized else { return "WorkoutKit permission is \(auth.description)" }
         let existing = await WorkoutScheduler.shared.scheduledWorkouts
-        if existing.contains(where: { $0.plan.id == plan.id }) { return nil }
-        if existing.count >= WorkoutScheduler.maxAllowedScheduledWorkoutCount {
-            return "The Watch already has \(existing.count) scheduled workouts (limit \(WorkoutScheduler.maxAllowedScheduledWorkoutCount)). Remove one in the Workout app."
+        let same = existing.filter { $0.plan.id == plan.id }
+        if !same.isEmpty {
+            guard fresh else { return nil }
+            for old in same { await WorkoutScheduler.shared.remove(old.plan, at: old.date) }
+        }
+        let others = existing.count - same.count
+        if others >= WorkoutScheduler.maxAllowedScheduledWorkoutCount {
+            return "The Watch already has \(others) scheduled workouts (limit \(WorkoutScheduler.maxAllowedScheduledWorkoutCount)). Remove one in the Workout app."
         }
         let components = Calendar.autoupdatingCurrent.dateComponents(in: .autoupdatingCurrent, from: date)
         await WorkoutScheduler.shared.schedule(plan, at: components)
         return await isScheduled(plan.id) ? nil : "WorkoutKit took the plan, but the plan is not in its list of scheduled workouts."
+    }
+
+    /// One workout in Apple's schedule for this app, as plain values.
+    struct ScheduledEntry: Sendable, Hashable {
+        let id: UUID
+        let date: Date?
+    }
+
+    /// What Apple's scheduler holds for this app right now. Empty where WorkoutKit does not work (the simulator).
+    static func scheduledEntries() async -> [ScheduledEntry] {
+        guard isSupported else { return [] }
+        let calendar = Calendar.autoupdatingCurrent
+        return await WorkoutScheduler.shared.scheduledWorkouts.map { ScheduledEntry(id: $0.plan.id, date: calendar.date(from: $0.date)) }
+    }
+
+    /// Tidy: which scheduled workouts leave the Watch. Everything ahead stays (a week of plans included), and so do the
+    /// ids in `keep` and the most recent one whose time has passed (more than two hours ago, the same cutoff as the
+    /// Import tab), so a missed session can still be done. The rest goes: the Watch keeps a scheduled workout in its
+    /// list long after its day, and old plans pile up there.
+    static func tidySelection(_ entries: [ScheduledEntry], keep: Set<UUID>, now: Date) -> Set<UUID> {
+        let cutoff = now.addingTimeInterval(-2 * 3600)
+        let past = entries
+            .filter { !keep.contains($0.id) && ($0.date ?? .distantPast) < cutoff }
+            .sorted { ($0.date ?? .distantPast) > ($1.date ?? .distantPast) }
+        return Set(past.dropFirst().map(\.id))
+    }
+
+    /// Takes the workouts `tidySelection` names off the Watch. Returns the ids that are gone afterwards.
+    static func tidy(keep: Set<UUID>, now: Date = Date()) async -> Set<UUID> {
+        guard isSupported else { return [] }
+        let scheduled = await WorkoutScheduler.shared.scheduledWorkouts
+        let calendar = Calendar.autoupdatingCurrent
+        let entries = scheduled.map { ScheduledEntry(id: $0.plan.id, date: calendar.date(from: $0.date)) }
+        let leaving = tidySelection(entries, keep: keep, now: now)
+        guard !leaving.isEmpty else { return [] }
+        for item in scheduled where leaving.contains(item.plan.id) {
+            await WorkoutScheduler.shared.remove(item.plan, at: item.date)
+        }
+        let after = Set(await WorkoutScheduler.shared.scheduledWorkouts.map(\.plan.id))
+        return leaving.subtracting(after)
+    }
+
+    /// The plan as an Apple workout file (`.workout`, Apple's own format): opened on an iPhone, it offers Add to Watch.
+    /// Written to the temporary folder for the share sheet.
+    static func workoutFile(_ plan: WorkoutPlan, name: String) async throws -> URL {
+        let data = try plan.dataRepresentation
+        let safe = String(name.map { "/:\\?%*|\"<>".contains($0) ? "-" : $0 })
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(safe + ".workout")
+        try data.write(to: url, options: .atomic)
+        return url
     }
 
     /// Undo of "Put on Watch": takes the plan off the Watch's schedule again.
@@ -312,13 +369,17 @@ enum PlanInstaller {
         try folder.write(try HealthAccessJSON.encode(status), to: item.statusFile)
     }
 
-    /// Plans that reached the Watch, for `plan_ref` matching and label joins.
+    /// Plans that reached the Watch, for `plan_ref` matching and label joins. A plan taken off the Watch again
+    /// (cancelled, by hand or by the tidy) still joins by its id or its steps, because it may have run before it left;
+    /// it never joins by time alone.
     static func installed(from items: [PlanItem]) -> PlanLookup {
         PlanLookup(plans: items.compactMap { item in
-            guard let doc = item.doc, let status = item.status, status.state == "scheduled" else { return nil }
+            guard let doc = item.doc, let status = item.status else { return nil }
+            let active = status.state == "scheduled"
+            guard active || (status.state == "cancelled" && status.workoutkitId != nil) else { return nil }
             return InstalledPlan(planId: doc.id, name: doc.name, sport: doc.sport,
                                  workoutkitId: status.workoutkitId.flatMap(UUID.init(uuidString:)),
-                                 scheduledFor: status.scheduledFor ?? doc.scheduledFor, doc: doc)
+                                 scheduledFor: status.scheduledFor ?? doc.scheduledFor, doc: doc, active: active)
         })
     }
 }
