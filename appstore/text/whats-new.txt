@@ -1,5 +1,7 @@
-Several drives at once. You can connect Google Drive, a WebDAV server and S3 storage together, and each one gets its own copy. Before, a second drive did not start while the first was uploading. The Export tab has a new row, "Add another drive".
+A stuck workout no longer stops the sync. If the Watch battery ran out before you ended a workout, Apple sometimes never answered for it, and every sync after it waited. Now each read gets 15 seconds. The app saves what it can and carries on with the rest.
 
-Adding a server is clearer. The check takes 15 seconds at most, you can cancel it, and the app says what is wrong: no answer, wrong password, a folder that is not there, or https and http mixed up.
+Latest plan, at the top of the Import tab: the plan your AI wrote last and where it stands. From there you can put it on the Watch, see Apple's preview, share it as a file or see its parts.
 
-A drive that does not answer no longer holds up the others.
+Put on Watch works again for a plan that was already scheduled, for example one whose day has passed.
+
+Tidy the Watch, on by default: when a plan goes onto the Watch, older plans leave it. Plans ahead stay, and so does the last one, so you can still do a session you missed.

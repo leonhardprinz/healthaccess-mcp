@@ -2,7 +2,9 @@
 
 Versions are one number for everything: the app's `MARKETING_VERSION`, the Rust crates and the npm packages (`scripts/bump-version.sh`). The app's build number counts up on its own. Dates are Europe/Ljubljana.
 
-## Unreleased (app): a stuck workout no longer stops the sync, the latest plan up top, Put on Watch again, and a tidy Watch
+## 1.1.3 (app build 40, app only), 2026-12-13: a stuck workout no longer stops the sync, the latest plan up top, Put on Watch again, and a tidy Watch
+
+The server, npm packages and MCP registry stay at 1.1.2: nothing changed there.
 
 ### Fixed
 - **A workout Apple does not answer for no longer stops every sync.** A swim the Watch saved after its battery ran out (it died before End) stayed on "Syncing": one of Apple's reads for that workout never answered, the sync waited for it, and so did every sync after it, also after a restart. Each read of a workout now has 15 seconds. A part the file can do without (plan id, effort, Apple's recovery value, series, splits, route) is left out and the log names it. Without heart rate the workout waits for the next sync, and the sync carries on with the rest. A sync that runs over a minute logs the step it is at.
