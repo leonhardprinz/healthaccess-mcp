@@ -42,6 +42,7 @@
 		513EF74D5BEA223854FD00A7 /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 792090BF1999A6A9AB4114AA /* RootView.swift */; };
 		520AB6AEA527CE78440A86AA /* Sports.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9989B6568732945B5D393265 /* Sports.swift */; };
 		53656286426349BAEEED3941 /* CloudTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BE09F7BB32D816D9E519DEE7 /* CloudTests.swift */; };
+		5628CF1EEB5BDBB5947C8168 /* DayLatestTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA89F4F3117E795527A0455F /* DayLatestTests.swift */; };
 		597C0D127D0D36E648FB3AD9 /* SessionsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A70CF10E3D317C7CD16F61B /* SessionsView.swift */; };
 		5E77E26EE1EA4E9D9743A115 /* Dropbox.swift in Sources */ = {isa = PBXBuildFile; fileRef = EF96CF07AA23090DB454B5E7 /* Dropbox.swift */; };
 		612333C00697169250D7037B /* IndexBuilder.swift in Sources */ = {isa = PBXBuildFile; fileRef = A24CDE279777926B5B0FE222 /* IndexBuilder.swift */; };
@@ -200,6 +201,7 @@
 		EF96CF07AA23090DB454B5E7 /* Dropbox.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Dropbox.swift; sourceTree = "<group>"; };
 		EFE5E2A46E6E94DA39767AB3 /* TelemetryConfig.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = TelemetryConfig.plist; sourceTree = "<group>"; };
 		F94BFF2638759E6B2ABEAAF6 /* CloudMirror.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CloudMirror.swift; sourceTree = "<group>"; };
+		FA89F4F3117E795527A0455F /* DayLatestTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DayLatestTests.swift; sourceTree = "<group>"; };
 		FC1AB6828C52C04AD0E2DB4F /* IBMPlexSansCondensed-Bold.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "IBMPlexSansCondensed-Bold.ttf"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -309,6 +311,7 @@
 			isa = PBXGroup;
 			children = (
 				BE09F7BB32D816D9E519DEE7 /* CloudTests.swift */,
+				FA89F4F3117E795527A0455F /* DayLatestTests.swift */,
 				EC62B01500A29C853B1CB823 /* DeadlineTests.swift */,
 				93E7581397C82A0D1FEA40E3 /* MoreCloudTests.swift */,
 				9A392F4395182C091F5F5489 /* TwoDrivesTests.swift */,
@@ -498,6 +501,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				53656286426349BAEEED3941 /* CloudTests.swift in Sources */,
+				5628CF1EEB5BDBB5947C8168 /* DayLatestTests.swift in Sources */,
 				1473044C2F0E0146C95D1950 /* DeadlineTests.swift in Sources */,
 				892FB48A8ED302149B477870 /* MoreCloudTests.swift in Sources */,
 				3C94723BB76300A1D3D9F813 /* TwoDrivesTests.swift in Sources */,

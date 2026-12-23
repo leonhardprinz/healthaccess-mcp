@@ -363,6 +363,7 @@ final class AppModel {
         await autoPutOnWatchIfOn()
         await syncIfDue(trigger: .foreground)
         queueSleepRewriteOnce()
+        queueLatestRewriteOnce()
         kickBacklog()
     }
 
@@ -371,14 +372,40 @@ final class AppModel {
     private func queueSleepRewriteOnce() {
         guard !settings.sleepByNight else { return }
         settings.sleepByNight = true
-        guard settings.lastDaySync != nil else { return }   // a new install writes every day file the new way already
-        let today = DayRanges.number(of: Date())
-        let from = max(settings.dayCoverageStart ?? (today - settings.backfillDays), today - 365)
-        guard from <= today - 2 else { return }
+        guard let days = queueDayRewrite(maxDays: 365) else { return }
+        log("sleep now counts for the morning it ends on: \(days.count) day files are checked again", .sync)
+    }
+
+    /// 1.1.5 reads the newest sample for the day's "latest" values (resting and walking heart rate, VO2 max and the
+    /// others DayExporter.latest reads); earlier versions took the oldest one (issue #2). Every day file the folder has
+    /// is checked once more, history imports included; only the ones whose values change are written.
+    private func queueLatestRewriteOnce() {
+        guard !settings.latestByNewest else { return }
+        settings.latestByNewest = true
+        guard let days = queueDayRewrite(maxDays: nil) else { return }
+        log("day files now keep the newest resting heart rate, VO2 max and other latest values: \(days.count) day files are checked again", .sync)
+    }
+
+    /// Queues the day files already written for another pass, newest first, and returns the days queued.
+    private func queueDayRewrite(maxDays: Int?) -> ClosedRange<Int>? {
+        guard let days = Self.dayRewriteRange(today: DayRanges.number(of: Date()), lastDaySync: settings.lastDaySync,
+                                              coverageStart: settings.dayCoverageStart, backfillDays: settings.backfillDays,
+                                              maxDays: maxDays) else { return nil }
         var queue = settings.pendingDays
-        queue.insert(from...(today - 2))
+        queue.insert(days)
         settings.pendingDays = queue
-        log("sleep now counts for the morning it ends on: \(today - 1 - from) day files are checked again", .sync)
+        return days
+    }
+
+    /// The day files a one-time rewrite checks again: from the oldest one the folder has (or `maxDays` back) to the day
+    /// before yesterday; today and yesterday are written by every sync anyway. `nil` on a new install, which writes
+    /// every day file the new way already.
+    nonisolated static func dayRewriteRange(today: Int, lastDaySync: Int?, coverageStart: Int?, backfillDays: Int, maxDays: Int?) -> ClosedRange<Int>? {
+        guard lastDaySync != nil else { return nil }
+        var from = coverageStart ?? (today - backfillDays)
+        if let maxDays { from = max(from, today - maxDays) }
+        guard from <= today - 2 else { return nil }
+        return from...(today - 2)
     }
 
     func scenePhaseChanged(_ phase: ScenePhase) async {

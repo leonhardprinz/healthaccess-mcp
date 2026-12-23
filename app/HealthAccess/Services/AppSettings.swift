@@ -133,6 +133,8 @@ final class AppSettings {
     var lastShortcutRun: Date? { didSet { d.set(lastShortcutRun, forKey: Self.key("lastShortcutRun")) } }
     /// The day files of the last year were queued once to be written with sleep counted by night (1.0.5).
     var sleepByNight: Bool { didSet { d.set(sleepByNight, forKey: Self.key("sleepByNight")) } }
+    /// Every day file was queued once to be written with the newest "latest" values (1.1.5, issue #2).
+    var latestByNewest: Bool { didSet { d.set(latestByNewest, forKey: Self.key("latestByNewest")) } }
     /// Set by the sync that wrote a fresh workout; the Export tab shows it for a day.
     var lastSyncedWorkout: SyncedWorkout? {
         didSet { d.set(lastSyncedWorkout.flatMap { try? JSONEncoder().encode($0) }, forKey: Self.key("lastSyncedWorkout")) }
@@ -179,6 +181,7 @@ final class AppSettings {
         lastSleepWake = d.object(forKey: Self.key("lastSleepWake")) as? Date
         lastShortcutRun = d.object(forKey: Self.key("lastShortcutRun")) as? Date
         sleepByNight = d.bool(forKey: Self.key("sleepByNight"))
+        latestByNewest = d.bool(forKey: Self.key("latestByNewest"))
         lastSyncedWorkout = d.data(forKey: Self.key("lastSyncedWorkout")).flatMap { try? JSONDecoder().decode(SyncedWorkout.self, from: $0) }
         if let id = d.string(forKey: Self.key("installID")) {
             installID = id

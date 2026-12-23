@@ -2,6 +2,11 @@
 
 Versions are one number for everything: the app's `MARKETING_VERSION`, the Rust crates and the npm packages (`scripts/bump-version.sh`). The app's build number counts up on its own. Dates are Europe/Ljubljana.
 
+## Unreleased (next 1.1.5)
+
+### Fixed
+- **Day files kept the oldest reading of the day, not the newest** ([issue #2](https://github.com/leonhardprinz/healthaccess-mcp/issues/2), reported by nnslvp with a check against a raw Health export). The 23 values in `days/` that keep one reading per day (resting and walking heart rate, VO2 max, weight, body fat, BMI, height, wrist temperature, walking steadiness, AFib burden, heart rate recovery and the others) asked Health for one sample before sorting, and Health hands back the oldest. The query now sorts newest first before the limit. `vitals/` was always right. Once after the update, the app checks every day file the folder has again, history imports included, and rewrites the ones whose values change.
+
 ## 1.1.4 (app build 41, app and server), 2026-12-23: every sport, every Watch alert and goal, and average-pace alerts
 
 Asked for by a runner on 23 Dec 2026: alerts on the current GPS pace tapped all the time on long repeats. Plans could use 2 of WorkoutKit's 9 alerts and 12 of the Watch's sports; now they use all of them.

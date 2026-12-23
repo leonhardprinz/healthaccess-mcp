@@ -65,13 +65,19 @@ extension HealthService {
     }
 
     func quantitySamples(_ type: HKQuantityType, from: Date, to: Date, limit: Int? = nil, newestFirst: Bool = false) async throws -> [HKQuantitySample] {
-        let descriptor = HKSampleQueryDescriptor(
-            predicates: [.quantitySample(type: type, predicate: Self.window(from, to))],
-            sortDescriptors: [],
-            limit: limit)
+        let descriptor = Self.quantityDescriptor(type, from: from, to: to, limit: limit, newestFirst: newestFirst)
         let sorted = try await descriptor.result(for: store).sorted { newestFirst ? $0.startDate > $1.startDate : $0.startDate < $1.startDate }
         if let limit { return Array(sorted.prefix(limit)) }
         return sorted
+    }
+
+    /// Health applies `limit` before anything is sorted in memory, so the order must be in the query itself: with no
+    /// sort descriptor, `limit: 1, newestFirst: true` handed back the oldest sample of the day (issue #2, fixed in 1.1.5).
+    static func quantityDescriptor(_ type: HKQuantityType, from: Date, to: Date, limit: Int?, newestFirst: Bool) -> HKSampleQueryDescriptor<HKQuantitySample> {
+        HKSampleQueryDescriptor(
+            predicates: [.quantitySample(type: type, predicate: window(from, to))],
+            sortDescriptors: [SortDescriptor(\.startDate, order: newestFirst ? .reverse : .forward)],
+            limit: limit)
     }
 
     /// The samples of `type` the workout itself recorded: the ones tied to it, else the ones from its own source inside
