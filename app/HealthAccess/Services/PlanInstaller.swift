@@ -32,8 +32,17 @@ enum PlanInstaller {
     static let noDistanceSports = ["hiit", "elliptical", "strength"]
     /// Sports a plan can be a pacer for (one distance in one time). Same as `PACER_SPORTS` in core.
     static let pacerSports = ["run", "cycle"]
-    /// Sports whose steps can carry a pace alert. Same as `PACE_SPORTS` in core.
+    /// Sports whose steps can carry a pace alert, a range or a target. Same as `PACE_SPORTS` in core.
     static let paceSports = ["run", "indoor_run", "cycle", "indoor_cycle"]
+    /// Sports whose steps can carry a power range or target. Same as `POWER_SPORTS` in core; `WatchAlertTests` checks
+    /// these tables against WorkoutKit's own `supportsAlert` and `supportsGoal`.
+    static let powerSports = ["run", "cycle", "indoor_cycle"]
+    /// Sports whose steps can carry a power zone (the Watch's cycling power zones). Same as `POWER_ZONE_SPORTS`.
+    static let powerZoneSports = ["cycle", "indoor_cycle"]
+    /// Sports whose steps can carry a cadence range or target. Same as `CADENCE_SPORTS`.
+    static let cadenceSports = ["run", "cycle", "indoor_cycle"]
+    /// Sports whose distance goal can carry a time (pool swim distance with time, iOS 18). Same as `DISTANCE_WITH_TIME_SPORTS`.
+    static let distanceWithTimeSports = ["pool_swim", "open_water_swim"]
     /// Current schema tag plus the pre-rename alias, accepted forever.
     static let acceptedSchemas = ["healthaccess.plan.v1", "tide.plan.v1"]
 
@@ -79,8 +88,15 @@ enum PlanInstaller {
         if noDistanceSports.contains(plan.sport), allSteps.contains(where: { $0.goal.type == "distance_m" }) {
             throw HealthAccessError("the Watch measures no distance for \(plan.sport)")
         }
-        if !paceSports.contains(plan.sport), allSteps.contains(where: { $0.paceSPerKm != nil }) {
-            throw HealthAccessError("pace alerts work for run and cycle only")
+        let sportRules: [(String, [String], (PlanStep) -> Bool)] = [
+            ("pace alerts", paceSports, { $0.paceSPerKm != nil || $0.paceTargetSPerKm != nil }),
+            ("power alerts", powerSports, { $0.powerW != nil || $0.powerTargetW != nil }),
+            ("power zone alerts", powerZoneSports, { $0.powerZone != nil }),
+            ("cadence alerts", cadenceSports, { $0.cadence != nil || $0.cadenceTarget != nil }),
+            ("a distance with a time", distanceWithTimeSports, { $0.goal.timeS != nil }),
+        ]
+        for (what, sports, uses) in sportRules where !sports.contains(plan.sport) && allSteps.contains(where: uses) {
+            throw HealthAccessError("the Watch has \(what) for \(sports.joined(separator: ", ")) only, not \(plan.sport)")
         }
         if let pacer = plan.pacer {
             guard pacerSports.contains(plan.sport) else { throw HealthAccessError("a pacer works for run and cycle only") }
@@ -112,17 +128,40 @@ enum PlanInstaller {
 
     private static func validate(step: PlanStep, context: String) throws {
         guard ["distance_m", "time_s", "open"].contains(step.goal.type) else { throw HealthAccessError("\(context): goal type must be distance_m, time_s or open") }
-        if let pace = step.paceSPerKm {
-            guard pace.count == 2, pace.allSatisfy({ $0.isFinite && $0 >= 30 && $0 <= 1800 }), pace[0] != pace[1] else {
-                throw HealthAccessError("\(context): a pace alert is two different paces in seconds per km")
+        // Same limits as core/src/model/plan.rs.
+        func range(_ v: [Double]?, _ name: String, _ lo: Double, _ hi: Double) throws {
+            guard let v else { return }
+            guard v.count == 2, v.allSatisfy({ $0.isFinite && $0 >= lo && $0 <= hi }), v[0] != v[1] else {
+                throw HealthAccessError("\(context): \(name) is two different numbers from \(Int(lo)) to \(Int(hi))")
             }
-            guard step.zone == nil else { throw HealthAccessError("\(context): one alert per step, a zone or a pace") }
         }
-        if let metric = step.paceMetric {
+        func value(_ v: Double?, _ name: String, _ lo: Double, _ hi: Double) throws {
+            guard let v else { return }
+            guard v.isFinite, v >= lo, v <= hi else { throw HealthAccessError("\(context): \(name) is a number from \(Int(lo)) to \(Int(hi))") }
+        }
+        try range(step.hrBpm, "hr_bpm", 30, 250)
+        try range(step.paceSPerKm, "pace_s_per_km", 30, 1800)
+        try value(step.paceTargetSPerKm, "pace_target_s_per_km", 30, 1800)
+        try range(step.powerW, "power_w", 1, 3000)
+        try value(step.powerTargetW, "power_target_w", 1, 3000)
+        if let z = step.powerZone, !(1...10).contains(z) { throw HealthAccessError("\(context): power_zone must be 1–10") }
+        try range(step.cadence, "cadence", 1, 300)
+        try value(step.cadenceTarget, "cadence_target", 1, 300)
+        let alerts = step.alertFields
+        guard alerts.count <= 1 else {
+            throw HealthAccessError("\(context): one alert per step, this one has \(alerts.joined(separator: " and "))")
+        }
+        if let metric = step.alertMetric {
             guard PaceAlertMetric(rawValue: metric) != nil else {
-                throw HealthAccessError("\(context): pace_metric must be current or average, got \(metric)")
+                throw HealthAccessError("\(context): alert_metric must be current or average, got \(metric)")
             }
-            guard step.paceSPerKm != nil else { throw HealthAccessError("\(context): pace_metric goes with pace_s_per_km") }
+            guard step.hasMetricAlert else {
+                throw HealthAccessError("\(context): alert_metric goes with pace_s_per_km, pace_target_s_per_km, power_w or power_target_w")
+            }
+        }
+        if let t = step.goal.timeS {
+            guard step.goal.type == "distance_m" else { throw HealthAccessError("\(context): goal time_s goes with a distance_m goal") }
+            guard t.isFinite, t > 0, t <= 86_400 else { throw HealthAccessError("\(context): goal time_s must be more than 0 and at most 24 hours") }
         }
         if step.goal.type == "open" {
             if let zone = step.zone, !(1...5).contains(zone) { throw HealthAccessError("\(context): zone must be 1–5") }
@@ -170,7 +209,7 @@ enum PlanInstaller {
     /// IntervalBlock(steps:iterations:), IntervalStep(_:step:), WorkoutStep(goal:alert:displayName:) (displayName iOS 18+),
     /// WorkoutGoal.distance/.time/.open, HeartRateZoneAlert(zone:), SpeedRangeAlert.speed(_:unit:metric:) (iOS 27.2 SDK).
     /// Pool length is not expressible; the Watch uses its own setting.
-    /// `paceMetric`: the app's setting, for pace alerts on steps whose plan names no `pace_metric`.
+    /// `paceMetric`: the app's setting, for pace alerts on steps whose plan names no `alert_metric`.
     static func build(_ plan: PlanDoc, paceMetric: PaceAlertMetric = .current) throws -> Built {
         let (type, location) = activity(for: plan.sport)
         if let pacer = plan.pacer {
@@ -217,40 +256,24 @@ enum PlanInstaller {
 
     private static func workoutStep(_ step: PlanStep, type: HKWorkoutActivityType, location: HKWorkoutSessionLocationType,
                                     paceMetric: PaceAlertMetric, context: String, warnings: inout [String]) throws -> WorkoutStep {
-        let goal: WorkoutGoal
+        var goal: WorkoutGoal
         switch step.goal.type {
         case "distance_m": goal = .distance(step.goal.value, .meters)
         case "open": goal = .open
         default: goal = .time(step.goal.value, .seconds)
         }
+        if let time = step.goal.timeS, step.goal.type == "distance_m" {
+            // 100 m on 2:00: WorkoutKit's pool swim distance with time (iOS 18). Before that, a plain distance.
+            if #available(iOS 18.0, *) {
+                goal = .poolSwimDistanceWithTime(Measurement(value: step.goal.value, unit: .meters), Measurement(value: time, unit: .seconds))
+            } else {
+                warnings.append("\(context): a distance with a time needs iOS 18, plain distance used")
+            }
+        }
         guard CustomWorkout.supportsGoal(goal, activity: type, location: location) else {
-            throw HealthAccessError("\(context): a \(step.goal.type) goal is not supported for \(type.humanName)")
+            throw HealthAccessError("\(context): a \(step.goal.timeS == nil ? step.goal.type : "distance with a time") goal is not supported for \(type.humanName)")
         }
-        var alert: (any WorkoutAlert)?
-        if let pace = step.paceRange {
-            // Seconds per km to metres per second: the slow end is the low speed. The step's own pace_metric wins over
-            // the app's setting. Average pace smooths the GPS jumps that make current-pace alerts tap all the time.
-            let speeds = (1000 / pace.slow)...(1000 / pace.fast)
-            let metric = step.paceMetric.flatMap(PaceAlertMetric.init(rawValue:)) ?? paceMetric
-            var paceAlert = SpeedRangeAlert.speed(speeds, unit: .metersPerSecond, metric: metric.workoutKit)
-            if metric == .average, !CustomWorkout.supportsAlert(paceAlert, activity: type, location: location) {
-                paceAlert = SpeedRangeAlert.speed(speeds, unit: .metersPerSecond, metric: .current)
-                warnings.append("\(context): average pace alert not supported for \(type.humanName), current pace used")
-            }
-            if CustomWorkout.supportsAlert(paceAlert, activity: type, location: location) {
-                alert = paceAlert
-            } else {
-                warnings.append("\(context): pace alert not supported for \(type.humanName), dropped")
-            }
-        }
-        if let zone = step.zone {
-            let zoneAlert = HeartRateZoneAlert(zone: zone)
-            if CustomWorkout.supportsAlert(zoneAlert, activity: type, location: location) {
-                alert = zoneAlert
-            } else {
-                warnings.append("\(context): heart-rate zone alert not supported for \(type.humanName), dropped")
-            }
-        }
+        let alert = workoutAlert(step, type: type, location: location, paceMetric: paceMetric, context: context, warnings: &warnings)
         var label = step.label
         if let text = label, text.count > 40 {
             label = String(text.prefix(40))
@@ -261,6 +284,64 @@ enum PlanInstaller {
         }
         if label != nil { warnings.append("\(context): step labels need iOS 18, dropped") }
         return WorkoutStep(goal: goal, alert: alert)
+    }
+
+    /// The step's one alert as WorkoutKit's, or nil. A pace or power alert watches the average when the step says so (or,
+    /// for pace, when the app's setting does); where WorkoutKit refuses the average it watches the current value. An
+    /// alert WorkoutKit refuses for the sport is dropped. Each fallback is a warning, which lands in the app's log.
+    static func workoutAlert(_ step: PlanStep, type: HKWorkoutActivityType, location: HKWorkoutSessionLocationType,
+                             paceMetric: PaceAlertMetric, context: String, warnings: inout [String]) -> (any WorkoutAlert)? {
+        func supported(_ a: any WorkoutAlert) -> Bool { CustomWorkout.supportsAlert(a, activity: type, location: location) }
+        let named = step.alertMetric.flatMap(PaceAlertMetric.init(rawValue:))
+        // Builds the alert with the wanted metric, falling back to current when WorkoutKit says no to the average.
+        func metered(_ what: String, _ wanted: PaceAlertMetric, _ make: (WorkoutAlertMetric) -> any WorkoutAlert) -> (any WorkoutAlert)? {
+            var a = make(wanted.workoutKit)
+            if wanted == .average, !supported(a) {
+                a = make(.current)
+                warnings.append("\(context): average \(what) alert not supported for \(type.humanName), current \(what) used")
+            }
+            return a
+        }
+        func power(_ what: String, _ make: (WorkoutAlertMetric?) -> any WorkoutAlert) -> (any WorkoutAlert)? {
+            if #available(iOS 17.4, *) { return metered(what, named ?? .current) { make($0) } }
+            if named == .average { warnings.append("\(context): average power alerts need iOS 17.4, current power used") }
+            return make(nil)
+        }
+        var candidate: (String, (any WorkoutAlert)?)?
+        if let zone = step.zone {
+            candidate = ("heart-rate zone", HeartRateZoneAlert(zone: zone))
+        } else if let r = step.hrRange {
+            candidate = ("heart-rate", HeartRateRangeAlert.heartRate(r.low...r.high))
+        } else if let p = step.paceRange {
+            // Seconds per km to metres per second: the slow end is the low speed.
+            let speeds = (1000 / p.slow)...(1000 / p.fast)
+            candidate = ("pace", metered("pace", named ?? paceMetric) { SpeedRangeAlert.speed(speeds, unit: .metersPerSecond, metric: $0) })
+        } else if let p = step.paceTargetSPerKm {
+            candidate = ("pace", metered("pace", named ?? paceMetric) { SpeedThresholdAlert.speed(1000 / p, unit: .metersPerSecond, metric: $0) })
+        } else if let r = step.powerRange {
+            candidate = ("power", power("power") { metric in
+                if #available(iOS 17.4, *), let metric { return PowerRangeAlert.power(r.low...r.high, unit: .watts, metric: metric) }
+                return PowerRangeAlert.power(r.low...r.high, unit: .watts)
+            })
+        } else if let w = step.powerTargetW {
+            candidate = ("power", power("power") { metric in
+                if #available(iOS 17.4, *), let metric { return PowerThresholdAlert.power(w, unit: .watts, metric: metric) }
+                return PowerThresholdAlert.power(w, unit: .watts)
+            })
+        } else if let zone = step.powerZone {
+            candidate = ("power zone", PowerZoneAlert(zone: zone))
+        } else if let r = step.cadenceRange {
+            candidate = ("cadence", CadenceRangeAlert.cadence(r.low...r.high))
+        } else if let c = step.cadenceTarget {
+            candidate = ("cadence", CadenceThresholdAlert.cadence(c))
+        }
+        guard let candidate, let alert = candidate.1 else { return nil }
+        let what = candidate.0
+        guard supported(alert) else {
+            warnings.append("\(context): \(what) alert not supported for \(type.humanName), dropped")
+            return nil
+        }
+        return alert
     }
 
     // MARK: scheduler

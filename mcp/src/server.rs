@@ -215,6 +215,10 @@ pub struct GoalInput {
     /// Seconds or metres, more than 0. Leave it out for an open step.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub value: Option<f64>,
+    /// Swims only, with a `distance_m` goal: the time the distance has, for sets like 100 m
+    /// on 2:00 (`{"type": "distance_m", "value": 100, "time_s": 120}`). App 1.1.4 or later.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub time_s: Option<f64>,
 }
 
 /// A race-pace target: the Watch paces the whole distance against one finish time.
@@ -233,20 +237,51 @@ pub struct StepInput {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub kind: Option<String>,
     pub goal: GoalInput,
-    /// Watch heart-rate zone 1 to 5 to alert on.
+    /// One alert per step: this or one of the alert fields below. Watch heart-rate zone 1 to 5.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub zone: Option<u8>,
+    /// Heart-rate range in beats per minute, low first, e.g. [130, 145]. Every sport; use it
+    /// when the Watch's zones do not fit the athlete. App 1.1.4 or later.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hr_bpm: Option<Vec<f64>>,
     /// Run and cycle only: a pace range to alert on, seconds per km, fast end first, e.g.
     /// [290, 310] for 4:50 to 5:10 per km (for a ride, 30 to 33 km/h is [109, 120]). The Watch
-    /// taps when the pace leaves the range. One alert per step: zone or pace.
+    /// taps when the pace leaves the range.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pace_s_per_km: Option<Vec<f64>>,
-    /// With `pace_s_per_km` only: which pace the alert watches. `current` is the live pace,
-    /// which jumps with GPS and taps often; `average` is the step's average pace so far, steady
-    /// enough for long repeats, and the Watch shows heart rate next to it. Leave it out to use
-    /// the athlete's setting in the app (current unless they changed it). App 1.1.4 or later.
+    /// Run and cycle only: one pace to alert around, seconds per km, e.g. 300 for 5:00
+    /// (WorkoutKit's speed threshold alert). App 1.1.4 or later.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub pace_metric: Option<String>,
+    pub pace_target_s_per_km: Option<f64>,
+    /// Outdoor run and rides (cycle, indoor_cycle): a power range in watts, low first, e.g.
+    /// [200, 240]. Needs a power meter on a ride. App 1.1.4 or later.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub power_w: Option<Vec<f64>>,
+    /// Outdoor run and rides: one power to alert around, watts, e.g. 220. App 1.1.4 or later.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub power_target_w: Option<f64>,
+    /// Rides only: the Watch's cycling power zone, 1 to the athlete's number of zones (6
+    /// unless they changed it). App 1.1.4 or later.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub power_zone: Option<u8>,
+    /// Outdoor run and rides: a cadence range per minute, low first: steps on a run, e.g.
+    /// [170, 180], pedal turns on a ride, e.g. [85, 95]. App 1.1.4 or later.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cadence: Option<Vec<f64>>,
+    /// Outdoor run and rides: one cadence to alert around, per minute. App 1.1.4 or later.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cadence_target: Option<f64>,
+    /// With a pace or power alert only: which value it watches. `current` is the live value,
+    /// which jumps with GPS or a power meter and taps often; `average` is the step's average
+    /// so far, steady enough for long repeats. Left out on a pace alert, the athlete's setting
+    /// in the app decides (current unless they changed it); on a power alert, current.
+    /// `pace_metric` is read as the same field. App 1.1.4 or later.
+    #[serde(
+        default,
+        alias = "pace_metric",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub alert_metric: Option<String>,
     /// Under 40 characters; what the athlete reads on the wrist, and what names the executed step later.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub label: Option<String>,
@@ -859,7 +894,7 @@ impl HealthAccessServer {
 
     #[tool(
         name = "push_plan",
-        description = "Validates a session (sport one of run, indoor_run, walk, hike, cycle, indoor_cycle, pool_swim, open_water_swim, indoor_row, hiit, elliptical, strength; labels under 40 characters, zones 1 to 5 or a pace range on run and cycle steps (current or average pace), goals time_s, distance_m or open; or a pacer for a race on run or cycle) and writes it to plans/. Set scheduled_for to the day and time the athlete will do it: the app schedules it on the Watch for that time (one tap in the Import tab, or automatically when the athlete switched that on). Ask the athlete before you write one.",
+        description = "Validates a session (sport one of run, indoor_run, walk, hike, cycle, indoor_cycle, pool_swim, open_water_swim, indoor_row, hiit, elliptical, strength; labels under 40 characters, one alert per step: a heart-rate zone 1 to 5 or range in bpm on any sport, or on runs and rides a pace, power or cadence range or target (current or average for pace and power), power zones on rides; goals time_s, distance_m (a swim distance may carry its time, 100 m on 2:00) or open; or a pacer for a race on run or cycle) and writes it to plans/. Set scheduled_for to the day and time the athlete will do it: the app schedules it on the Watch for that time (one tap in the Import tab, or automatically when the athlete switched that on). Ask the athlete before you write one.",
         annotations(
             title = "Push plan",
             read_only_hint = false,
@@ -885,15 +920,15 @@ impl HealthAccessServer {
                 || plan.sport == "strength"
                 || steps.iter().any(|s| s.goal.is_open());
             let has_pace = steps.iter().any(|s| s.pace_s_per_km.is_some());
-            let has_pace_metric = steps.iter().any(|s| s.pace_metric.is_some());
+            let needs_114 = steps.iter().any(|s| s.needs_app_114());
             let mut next = String::from("the app shows the plan in its Import tab; the athlete taps Put on Watch, or the app schedules it by itself when automatic mode is on; either way it writes plans/<id>.status.json; poll get_plan_status");
             if needs_105 {
                 next.push_str(". This plan uses strength, an open step or a pacer: the Health Access app needs version 1.0.5 or later to read it, an older app lists it under Could not read");
             } else if has_pace {
                 next.push_str(". This plan has pace alerts: the Health Access app needs version 1.0.5 or later for them, an older app puts the steps on the Watch without the alerts");
             }
-            if has_pace_metric {
-                next.push_str(". It sets pace_metric: the app follows it from version 1.1.4, an older app alerts on the current pace");
+            if needs_114 {
+                next.push_str(". It uses a heart-rate range, a pace target, power, cadence, an average alert or a swim distance with its time: the app follows these from version 1.1.4; an older app puts the steps on the Watch without those alerts, alerts on the current pace, and treats a distance with a time as a plain distance");
             }
             Ok(json!({
                 "id": plan.id,

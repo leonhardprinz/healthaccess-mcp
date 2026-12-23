@@ -82,8 +82,11 @@ enum PlanGuide {
         - `goal.type` is `distance_m`, `time_s` or `open` (no `value`; the step lasts until the athlete taps the Watch). `hiit`, `elliptical` and `strength` take no distance goals.
         - `kind` is `work` or `recovery`. `zone` is 1 to 5, the Watch's own heart-rate zones. Labels have at most 40 characters.
         - At most 50 blocks, and 50 steps in a block. `warmup`, `cooldown`, `notes`, `scheduled_for` and `pool_length_m` may be `null` or left out.
-        - A step of a run or a ride may carry `"pace_s_per_km": [fast, slow]`, for example `[290, 310]`, instead of `zone`.
-          Add `"pace_metric": "average"` to alert on the step's average pace instead of the current pace (steadier with GPS), or `"current"`. Left out, the athlete's setting in the app decides.
+        - A step has one alert. Instead of `zone`, any sport may use `"hr_bpm": [low, high]`, for example `[130, 145]`.
+          A run or a ride may use `"pace_s_per_km": [fast, slow]` (`[290, 310]` is 4:50 to 5:10 per km) or `"pace_target_s_per_km": 300`.
+          An outdoor run or a ride may use `"power_w": [200, 240]`, `"power_target_w": 220`, `"cadence": [low, high]` or `"cadence_target"` (steps or pedal turns per minute); a ride may use `"power_zone": 1` to `6`.
+          Next to a pace or power alert, `"alert_metric": "average"` alerts on the step's average instead of the current value (steadier with GPS), or `"current"`. Left out, the athlete's setting in the app decides for pace; power watches the current value.
+        - On a swim, a distance goal may carry its time: `{"type": "distance_m", "value": 100, "time_s": 120}` is 100 m on 2:00.
         - A strength set is one `open` work step with the exercise, reps and weight in its label ("Squat 5 x 60 kg"), then a timed recovery.
         - For a race, a run or a ride may be `"pacer": {"distance_m": 10000, "time_s": 3000}` with `"blocks": []` and no `warmup` or `cooldown`.
         - `id` is the file name without `.json`: letters, digits, hyphens. Give every plan a new one.

@@ -350,10 +350,14 @@ Rules: `sport` is one of `run`, `indoor_run`, `walk`, `hike`, `cycle`, `indoor_c
 at least one block, `repeat` 1 to 99, each with at least one step, or instead a `pacer`
 `{distance_m, time_s}` for `run` or `cycle` (a race: one distance in one time, no steps); `goal.type` is
 `time_s` or `distance_m` with a positive value, or `open` without one (the step lasts until the
-athlete taps: one per strength set, exercise, reps and weight in the label); `zone` 1 to 5 (the Watch's own HR zones),
-or on `run`, `indoor_run`, `cycle` and `indoor_cycle` steps `pace_s_per_km: [fast, slow]` (a pace range the Watch
-alerts on; one alert per step), with an optional `pace_metric` `current` or `average` (which pace the alert watches;
-left out, the athlete's setting in the app decides; app 1.1.4);
+athlete taps: one per strength set, exercise, reps and weight in the label); on a swim a `distance_m` goal may carry
+`time_s` (100 m on 2:00; app 1.1.4). One alert per step: `zone` 1 to 5 (the Watch's own HR zones) or `hr_bpm: [low, high]`
+on any sport; on `run`, `indoor_run`, `cycle` and `indoor_cycle` steps `pace_s_per_km: [fast, slow]` or
+`pace_target_s_per_km`; on `run` (outdoor), `cycle` and `indoor_cycle` steps `power_w: [low, high]`, `power_target_w`,
+`cadence: [low, high]` or `cadence_target`; on rides `power_zone`. Next to a pace or power alert an optional
+`alert_metric` (`pace_metric` is read the same) `current` or `average` says which value it watches; left out, a pace
+alert follows the athlete's setting in the app and a power alert watches the current value. Everything but `zone` and
+`pace_s_per_km` needs app 1.1.4. The full table is in `schema.md`;
 `label` at most 40 characters; `kind` is `work` or `recovery`. Every violation is
 reported in one message. Labels are what the athlete reads on the wrist and what names
 the executed steps later, so make them instructions.

@@ -140,7 +140,7 @@
     <li>Anything to avoid (an injury, equipment you do not have, a pool length, a route)?</li>
   </ol>
   <p>Then read <code>training_summary</code> for the last 4 weeks and <code>get_workout</code> for the last 3 sessions of that sport. Note what the effort ratings say versus what the heart rate says; those often disagree, and effort wins.</p>
-  <p>Write one session that fits the answers: an easy warm-up, the main part, a cool-down. Every step label is an instruction I can read on the wrist, under 40 characters, like "Easy, can talk in full sentences" or "Hard, 8 of 10, steady". Use distance or time goals that make sense for the sport, and heart-rate zones only if my Watch data shows they are believable. Rests are real rests.</p>
+  <p>Write one session that fits the answers: an easy warm-up, the main part, a cool-down. Every step label is an instruction I can read on the wrist, under 40 characters, like "Easy, can talk in full sentences" or "Hard, 8 of 10, steady". Use distance or time goals that make sense for the sport, and heart-rate zones only if my Watch data shows they are believable; otherwise a heart-rate range in beats per minute, or on a run or ride a pace, power or cadence alert (on the average, not the current value, where GPS pace or power jumps). Rests are real rests.</p>
   <p>Show it as a list with a one-line why. If I say yes, call <code>push_plan</code> with that day and time as <code>scheduled_for</code>, then tell me: "It is in the Health Access app under Import, for Wednesday 10:00."</p>
   </div>
 </article>
@@ -199,7 +199,7 @@
   <div class="meta">id: <code>convert_workout</code> · args: none</div>
   <div class="text">
   <p>Ask me to paste or describe the workout (from a coach, a club, a training app, a book), which sport it is, and when I will do it.</p>
-  <p>Turn it into a plan the Watch can run: warm-up, the repeated parts as blocks with repeats, cool-down, every goal as a distance or a time. Labels under 40 characters that say what to do. If something cannot be expressed (a goal by pace only, a drill with no distance or time), say what you changed and why.</p>
+  <p>Turn it into a plan the Watch can run: warm-up, the repeated parts as blocks with repeats, cool-down, every goal as a distance or a time (a swim set like 100 m on 2:00 as a distance with its time). Labels under 40 characters that say what to do. If something cannot be expressed (a goal by pace only, a drill with no distance or time, two alerts on one step), say what you changed and why.</p>
   <p>Show the parts as a list. If I say yes, call <code>push_plan</code> with <code>scheduled_for</code>, then tell me it is in the Import tab.</p>
   </div>
 </article>

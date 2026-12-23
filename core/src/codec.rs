@@ -487,8 +487,15 @@ fn step_to_plan(s: &CodecStep, kind: Option<&str>) -> PlanStep {
             Goal::time(s.goal.value)
         },
         zone: s.alert.as_ref().map(|a| a.zone.min(255) as u8),
+        hr_bpm: None,
         pace_s_per_km: None,
-        pace_metric: None,
+        pace_target_s_per_km: None,
+        power_w: None,
+        power_target_w: None,
+        power_zone: None,
+        cadence: None,
+        cadence_target: None,
+        alert_metric: None,
         label: s.label.clone(),
     }
 }
@@ -520,12 +527,14 @@ impl WorkoutFile {
             .chain(plan.blocks.iter().flat_map(|b| b.steps.iter()))
             .chain(plan.cooldown.iter());
         if plan.pacer.is_some()
-            || steps
-                .into_iter()
-                .any(|s| s.goal.is_open() || s.pace_s_per_km.is_some())
+            || steps.into_iter().any(|s| {
+                s.goal.is_open()
+                    || s.goal.time_s.is_some()
+                    || s.alert_fields().iter().any(|f| *f != "zone")
+            })
         {
             return Err(Error::Codec(
-                "a .workout file holds time and distance steps only (no pacer, no open steps, no pace alerts)"
+                "a .workout file holds time and distance steps with zone alerts only (no pacer, no open steps, no other alerts, no distance with a time)"
                     .into(),
             ));
         }

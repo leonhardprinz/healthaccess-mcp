@@ -799,7 +799,7 @@ fn starts_without_a_folder_and_finds_it_later() {
 }
 
 #[test]
-fn push_plan_keeps_the_pace_metric_of_a_run() {
+fn push_plan_keeps_every_watch_alert_and_the_swim_send_off() {
     let tmp = tempfile::tempdir().unwrap();
     std::fs::create_dir_all(tmp.path().join("workouts")).unwrap();
     std::fs::write(
@@ -823,7 +823,21 @@ fn push_plan_keeps_the_pace_metric_of_a_run() {
         .unwrap()
         .to_string();
     assert!(push.contains("pace_metric"), "{push}");
-    assert!(push.contains("current or average pace"), "{push}");
+    for word in [
+        "current or average for pace and power",
+        "alert_metric",
+        "hr_bpm",
+        "pace_target_s_per_km",
+        "power_w",
+        "power_target_w",
+        "power_zone",
+        "cadence",
+        "cadence_target",
+        "time_s",
+        "100 m on 2:00",
+    ] {
+        assert!(push.contains(word), "{word}: {push}");
+    }
 
     let (err, plan) = s.tool_text(
         3,
@@ -837,8 +851,10 @@ fn push_plan_keeps_the_pace_metric_of_a_run() {
     );
     assert!(!err, "{plan}");
     let steps = &plan["plan"]["blocks"][0]["steps"];
-    assert_eq!(steps[0]["pace_metric"], "average");
-    assert!(steps[1].get("pace_metric").is_none(), "{steps}");
+    // Christian's pace_metric is written back as alert_metric
+    assert_eq!(steps[0]["alert_metric"], "average");
+    assert!(steps[0].get("pace_metric").is_none(), "{steps}");
+    assert!(steps[1].get("alert_metric").is_none(), "{steps}");
     assert!(
         plan["next"]
             .as_str()
@@ -849,7 +865,7 @@ fn push_plan_keeps_the_pace_metric_of_a_run() {
     let id = plan["id"].as_str().unwrap();
     let file =
         std::fs::read_to_string(tmp.path().join("plans").join(format!("{id}.json"))).unwrap();
-    assert!(file.contains("\"pace_metric\": \"average\""), "{file}");
+    assert!(file.contains("\"alert_metric\": \"average\""), "{file}");
     let (_, plans) = s.tool_text(4, "list_plans", json!({}));
     assert_eq!(plans["count"], 1, "{plans}");
 
@@ -864,7 +880,7 @@ fn push_plan_keeps_the_pace_metric_of_a_run() {
     assert!(
         bad.as_str()
             .unwrap()
-            .contains("pace_metric goes with pace_s_per_km"),
+            .contains("goes with pace_s_per_km, pace_target_s_per_km, power_w or power_target_w"),
         "{bad}"
     );
     let (err, bad) = s.tool_text(
@@ -877,6 +893,62 @@ fn push_plan_keeps_the_pace_metric_of_a_run() {
     assert!(err, "{bad}");
     assert!(
         bad.as_str().unwrap().contains("current or average"),
+        "{bad}"
+    );
+
+    // a ride on power and cadence, a swim set on send-off times
+    let (err, ride) = s.tool_text(
+        7,
+        "push_plan",
+        json!({"plan": {"name": "Sweet spot", "sport": "indoor_cycle",
+            "blocks": [{"repeat": 2, "steps": [
+                {"kind": "work", "goal": {"type": "time_s", "value": 600}, "power_w": [230, 250], "alert_metric": "average", "label": "Sweet spot"},
+                {"kind": "work", "goal": {"type": "time_s", "value": 120}, "cadence": [95, 105], "label": "Spin"},
+                {"kind": "recovery", "goal": {"type": "time_s", "value": 180}, "power_zone": 1}]}]}}),
+    );
+    assert!(!err, "{ride}");
+    let steps = &ride["plan"]["blocks"][0]["steps"];
+    let nums = |v: &Value| -> Vec<f64> {
+        v.as_array()
+            .unwrap()
+            .iter()
+            .map(|x| x.as_f64().unwrap())
+            .collect()
+    };
+    assert_eq!(nums(&steps[0]["power_w"]), vec![230.0, 250.0]);
+    assert_eq!(steps[0]["alert_metric"], "average");
+    assert_eq!(nums(&steps[1]["cadence"]), vec![95.0, 105.0]);
+    assert_eq!(steps[2]["power_zone"], 1);
+    assert!(ride["next"]
+        .as_str()
+        .unwrap()
+        .contains("from version 1.1.4"));
+    let (err, swim) = s.tool_text(
+        8,
+        "push_plan",
+        json!({"plan": {"name": "Send-offs", "sport": "pool_swim", "pool_length_m": 50,
+            "blocks": [{"repeat": 4, "steps": [
+                {"kind": "work", "goal": {"type": "distance_m", "value": 100, "time_s": 120}, "hr_bpm": [125, 145], "label": "100 on 2:00"}]}]}}),
+    );
+    assert!(!err, "{swim}");
+    assert_eq!(
+        swim["plan"]["blocks"][0]["steps"][0]["goal"]["time_s"].as_f64(),
+        Some(120.0)
+    );
+    assert_eq!(swim["planned_distance_m"].as_f64(), Some(400.0));
+    assert_eq!(swim["planned_time_s"].as_f64(), Some(480.0));
+    let (err, bad) = s.tool_text(
+        9,
+        "push_plan",
+        json!({"plan": {"name": "bad", "sport": "indoor_run",
+            "blocks": [{"repeat": 1, "steps": [
+                {"goal": {"type": "time_s", "value": 600}, "power_w": [230, 250]}]}]}}),
+    );
+    assert!(err, "{bad}");
+    assert!(
+        bad.as_str()
+            .unwrap()
+            .contains("power alerts for run, cycle, indoor_cycle only, not indoor_run"),
         "{bad}"
     );
 }

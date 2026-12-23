@@ -469,7 +469,7 @@ Ask me these, one message, numbered, then wait:
 
 Then read `training_summary` for the last 4 weeks and `get_workout` for the last 3 sessions of that sport. Note what the effort ratings say versus what the heart rate says; those often disagree, and effort wins.
 
-Write one session that fits the answers: an easy warm-up, the main part, a cool-down. Every step label is an instruction I can read on the wrist, under 40 characters, like "Easy, can talk in full sentences" or "Hard, 8 of 10, steady". Use distance or time goals that make sense for the sport, and heart-rate zones only if my Watch data shows they are believable. Rests are real rests.
+Write one session that fits the answers: an easy warm-up, the main part, a cool-down. Every step label is an instruction I can read on the wrist, under 40 characters, like "Easy, can talk in full sentences" or "Hard, 8 of 10, steady". Use distance or time goals that make sense for the sport, and heart-rate zones only if my Watch data shows they are believable; otherwise a heart-rate range in beats per minute, or on a run or ride a pace, power or cadence alert (on the average, not the current value, where GPS pace or power jumps). Rests are real rests.
 
 Show it as a list with a one-line why. If I say yes, call `push_plan` with that day and time as `scheduled_for`, then tell me: "It is in the Health Access app under Import, for Wednesday 10:00."
 
@@ -522,7 +522,7 @@ about: A workout from a coach, a club or an app, turned into one the Watch can r
 
 Ask me to paste or describe the workout (from a coach, a club, a training app, a book), which sport it is, and when I will do it.
 
-Turn it into a plan the Watch can run: warm-up, the repeated parts as blocks with repeats, cool-down, every goal as a distance or a time. Labels under 40 characters that say what to do. If something cannot be expressed (a goal by pace only, a drill with no distance or time), say what you changed and why.
+Turn it into a plan the Watch can run: warm-up, the repeated parts as blocks with repeats, cool-down, every goal as a distance or a time (a swim set like 100 m on 2:00 as a distance with its time). Labels under 40 characters that say what to do. If something cannot be expressed (a goal by pace only, a drill with no distance or time, two alerts on one step), say what you changed and why.
 
 Show the parts as a list. If I say yes, call `push_plan` with `scheduled_for`, then tell me it is in the Import tab.
 
@@ -531,7 +531,7 @@ Show the parts as a list. If I say yes, call `push_plan` with `scheduled_for`, t
 - Health data can only be read while the phone is unlocked (Apple). A workout finished with the phone in a bag exports the next time the phone is unlocked, not before. The app says so instead of pretending.
 - The Watch keeps its own pool length setting; a plan cannot set it (WorkoutKit has no parameter for it).
 - Step names on the Watch need iOS 18; on iOS 17 the workout installs without labels. Labels longer than 40 characters are cut.
-- Plans: twelve sports (run, indoor run, walk, hike, cycle, indoor cycle, pool swim, open-water swim, indoor row, HIIT, elliptical, strength); HIIT, elliptical and strength take time or open goals (an open step lasts until the athlete taps, one per strength set). A run or cycle plan can instead be a pacer: one distance in one time, for a race. Run and cycle steps can carry a pace alert, `pace_s_per_km: [fast, slow]`. Strength, open steps, pacer and pace alerts need app 1.0.5.
+- Plans: twelve sports (run, indoor run, walk, hike, cycle, indoor cycle, pool swim, open-water swim, indoor row, HIIT, elliptical, strength); HIIT, elliptical and strength take time or open goals (an open step lasts until the athlete taps, one per strength set). A run or cycle plan can instead be a pacer: one distance in one time, for a race. Run and cycle steps can carry a pace alert, `pace_s_per_km: [fast, slow]`. Strength, open steps, pacer and pace alerts need app 1.0.5. From app 1.1.4 a step's one alert can also be a heart-rate range in bpm (any sport), a pace target, a power range, target or zone, or a cadence range or target (runs and rides), and a pace or power alert can watch the average instead of the current value (`alert_metric`); a swim distance can carry its time (100 m on 2:00).
 - Runs, walks and hikes (app 1.0.5): splits per km or mile with moving time, pace and heart rate; `get_workout` also reports metres climbed. Sleep counts for the morning a night ends on, and the app wakes when the Watch hands the night to the phone; the Shortcuts action Sync Health data syncs at a set moment.
 - `recovery_hr` is null right after a background export and filled in on the next run.
 - Rowing distance per step needs iOS 18; on iOS 17 only the workout total is known.

@@ -36,9 +36,28 @@ pub const PACER_SPORTS: [&str; 2] = ["run", "cycle"];
 pub const PACE_SPORTS: [&str; 4] = ["run", "indoor_run", "cycle", "indoor_cycle"];
 /// Fastest and slowest pace an alert may name, in seconds per km (120 km/h and 2 km/h).
 pub const PACE_LIMITS_S_PER_KM: (f64, f64) = (30.0, 1800.0);
-/// How the Watch measures pace for a pace alert (WorkoutKit's `WorkoutAlertMetric`):
-/// `current` is the live pace, `average` the step's average pace so far.
-pub const PACE_METRICS: [&str; 2] = ["current", "average"];
+/// How the Watch measures pace or power for an alert (WorkoutKit's `WorkoutAlertMetric`):
+/// `current` is the live value, `average` the step's average so far.
+pub const ALERT_METRICS: [&str; 2] = ["current", "average"];
+/// Sports whose steps can carry a power alert, a range or a target (checked with
+/// `CustomWorkout.supportsAlert` on the iOS 27.3 SDK: the outdoor run and both rides).
+pub const POWER_SPORTS: [&str; 3] = ["run", "cycle", "indoor_cycle"];
+/// Sports whose steps can carry a power zone alert (the Watch's cycling power zones).
+pub const POWER_ZONE_SPORTS: [&str; 2] = ["cycle", "indoor_cycle"];
+/// Sports whose steps can carry a cadence alert: steps per minute on a run, pedal turns
+/// per minute on a ride (same check: the outdoor run and both rides).
+pub const CADENCE_SPORTS: [&str; 3] = ["run", "cycle", "indoor_cycle"];
+/// Sports whose distance goal can carry a time as well: WorkoutKit's pool swim
+/// distance-with-time goal (iOS 18), for sets like 100 m on 2:00.
+pub const DISTANCE_WITH_TIME_SPORTS: [&str; 2] = ["pool_swim", "open_water_swim"];
+/// Lowest and highest heart rate an alert may name, beats per minute.
+pub const HR_LIMITS_BPM: (f64, f64) = (30.0, 250.0);
+/// Lowest and highest power an alert may name, watts.
+pub const POWER_LIMITS_W: (f64, f64) = (1.0, 3000.0);
+/// Lowest and highest cadence an alert may name, per minute.
+pub const CADENCE_LIMITS_PER_MIN: (f64, f64) = (1.0, 300.0);
+/// Highest power zone a plan may name (the Watch has 6 by default; the athlete can change it).
+pub const MAX_POWER_ZONE: u8 = 10;
 /// Maximum label length shown on the Watch.
 pub const MAX_LABEL_CHARS: usize = 40;
 /// Maximum plan name length (same Watch constraint).
@@ -105,18 +124,48 @@ pub struct PlanStep {
     #[serde(default)]
     pub kind: Option<String>,
     pub goal: Goal,
-    /// Watch HR zone 1–5 to alert on.
+    /// Watch HR zone 1–5 to alert on. A step has one alert: this or one of the fields below.
     #[serde(default)]
     pub zone: Option<u8>,
+    /// Heart-rate range to alert on, beats per minute, low first: `[130, 145]`. Every sport.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hr_bpm: Option<Vec<f64>>,
     /// Pace range to alert on, seconds per km, fast end first: `[290, 310]` is 4:50 to
-    /// 5:10 per km. Run and cycle only; a step has one alert, a zone or a pace.
+    /// 5:10 per km. Run and cycle only.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pace_s_per_km: Option<Vec<f64>>,
-    /// How the Watch measures pace for that alert: `current` (the live pace) or `average`
-    /// (the step's average so far, steadier with GPS). Only with `pace_s_per_km`. Left out,
-    /// the app's setting decides (Settings → Sessions → Pace alerts, current unless changed).
+    /// One pace to alert around, seconds per km (WorkoutKit's speed threshold alert). Run and
+    /// cycle only.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub pace_metric: Option<String>,
+    pub pace_target_s_per_km: Option<f64>,
+    /// Power range to alert on, watts, low first: `[200, 240]`. Outdoor run and both rides.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub power_w: Option<Vec<f64>>,
+    /// One power to alert around, watts (WorkoutKit's power threshold alert). Outdoor run
+    /// and both rides.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub power_target_w: Option<f64>,
+    /// The Watch's cycling power zone to alert on, 1 to the athlete's number of zones (6
+    /// unless changed). Rides only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub power_zone: Option<u8>,
+    /// Cadence range to alert on, per minute, low first: steps on a run (`[170, 180]`),
+    /// pedal turns on a ride (`[85, 95]`). Outdoor run and both rides.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cadence: Option<Vec<f64>>,
+    /// One cadence to alert around, per minute (WorkoutKit's cadence threshold alert).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cadence_target: Option<f64>,
+    /// Which value a pace or power alert watches: `current` (the live value) or `average`
+    /// (the step's average so far, steadier with GPS). Left out on a pace alert, the app's
+    /// setting decides (Import tab → Sync to Watch → Pace alerts, current unless changed);
+    /// on a power alert, current. `pace_metric` is read as the same field.
+    #[serde(
+        default,
+        alias = "pace_metric",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub alert_metric: Option<String>,
     #[serde(default)]
     pub label: Option<String>,
 }
@@ -130,6 +179,10 @@ pub struct Goal {
     pub kind: String,
     #[serde(default)]
     pub value: f64,
+    /// With a `distance_m` goal on a swim: the time the distance has, for sets like 100 m
+    /// on 2:00 (WorkoutKit's pool swim distance-with-time goal, iOS 18).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub time_s: Option<f64>,
 }
 
 impl Goal {
@@ -138,6 +191,7 @@ impl Goal {
         Goal {
             kind: "time_s".into(),
             value: seconds,
+            time_s: None,
         }
     }
 
@@ -146,6 +200,7 @@ impl Goal {
         Goal {
             kind: "distance_m".into(),
             value: metres,
+            time_s: None,
         }
     }
 
@@ -154,6 +209,7 @@ impl Goal {
         Goal {
             kind: "open".into(),
             value: 0.0,
+            time_s: None,
         }
     }
 
@@ -177,9 +233,69 @@ impl PlanStep {
         }
     }
 
-    /// `true` when the step's pace alert uses the average pace (`pace_metric: "average"`).
-    pub fn pace_is_average(&self) -> bool {
-        self.pace_metric.as_deref() == Some("average")
+    /// Any two-value range as (low, high), whichever order the plan gave them.
+    fn ordered(v: Option<&[f64]>) -> Option<(f64, f64)> {
+        match v {
+            Some([a, b]) => Some((a.min(*b), a.max(*b))),
+            _ => None,
+        }
+    }
+
+    /// The heart-rate alert as (low, high) beats per minute.
+    pub fn hr_range(&self) -> Option<(f64, f64)> {
+        Self::ordered(self.hr_bpm.as_deref())
+    }
+
+    /// The power alert as (low, high) watts.
+    pub fn power_range(&self) -> Option<(f64, f64)> {
+        Self::ordered(self.power_w.as_deref())
+    }
+
+    /// The cadence alert as (low, high) per minute.
+    pub fn cadence_range(&self) -> Option<(f64, f64)> {
+        Self::ordered(self.cadence.as_deref())
+    }
+
+    /// The alert fields this step sets. The Watch takes one per step.
+    pub fn alert_fields(&self) -> Vec<&'static str> {
+        [
+            ("zone", self.zone.is_some()),
+            ("hr_bpm", self.hr_bpm.is_some()),
+            ("pace_s_per_km", self.pace_s_per_km.is_some()),
+            ("pace_target_s_per_km", self.pace_target_s_per_km.is_some()),
+            ("power_w", self.power_w.is_some()),
+            ("power_target_w", self.power_target_w.is_some()),
+            ("power_zone", self.power_zone.is_some()),
+            ("cadence", self.cadence.is_some()),
+            ("cadence_target", self.cadence_target.is_some()),
+        ]
+        .into_iter()
+        .filter_map(|(name, set)| set.then_some(name))
+        .collect()
+    }
+
+    /// `true` when the step's alert can watch the current or the average value: pace and power.
+    pub fn has_metric_alert(&self) -> bool {
+        self.pace_s_per_km.is_some()
+            || self.pace_target_s_per_km.is_some()
+            || self.power_w.is_some()
+            || self.power_target_w.is_some()
+    }
+
+    /// `true` when the step's alert watches the average (`alert_metric: "average"`).
+    pub fn alert_is_average(&self) -> bool {
+        self.alert_metric.as_deref() == Some("average")
+    }
+
+    /// `true` when the step uses something the app reads from version 1.1.4 on: a heart-rate
+    /// range, a pace target, power, cadence, `alert_metric` or a distance with a time.
+    pub fn needs_app_114(&self) -> bool {
+        self.alert_metric.is_some()
+            || self.goal.time_s.is_some()
+            || self
+                .alert_fields()
+                .iter()
+                .any(|f| !matches!(*f, "zone" | "pace_s_per_km"))
     }
 
     /// `true` when the step is a recovery step.
@@ -189,26 +305,46 @@ impl PlanStep {
 
     /// Compact one-line rendering, e.g. `4×50 m` style pieces are rendered per step.
     pub fn describe(&self) -> String {
+        use crate::util::{fmt_duration, fmt_pace, round_to};
         let goal = if self.goal.is_open() {
             "open".to_string()
         } else if self.goal.is_time() {
-            crate::util::fmt_duration(self.goal.value)
+            fmt_duration(self.goal.value)
+        } else if let Some(t) = self.goal.time_s {
+            format!("{} m in {}", round_to(self.goal.value, 1), fmt_duration(t))
         } else {
-            format!("{} m", crate::util::round_to(self.goal.value, 1))
+            format!("{} m", round_to(self.goal.value, 1))
         };
         let mut s = goal;
         if let Some(z) = self.zone {
             s.push_str(&format!(" Z{z}"));
         }
+        if let Some((lo, hi)) = self.hr_range() {
+            s.push_str(&format!(" HR {}-{}", round_to(lo, 0), round_to(hi, 0)));
+        }
         if let Some((fast, slow)) = self.pace_range() {
-            s.push_str(&format!(
-                " @{}-{}/km",
-                crate::util::fmt_pace(fast),
-                crate::util::fmt_pace(slow)
-            ));
-            if self.pace_is_average() {
-                s.push_str(" avg");
-            }
+            s.push_str(&format!(" @{}-{}/km", fmt_pace(fast), fmt_pace(slow)));
+        }
+        if let Some(p) = self.pace_target_s_per_km {
+            s.push_str(&format!(" @{}/km", fmt_pace(p)));
+        }
+        if let Some((lo, hi)) = self.power_range() {
+            s.push_str(&format!(" {}-{} W", round_to(lo, 0), round_to(hi, 0)));
+        }
+        if let Some(w) = self.power_target_w {
+            s.push_str(&format!(" {} W", round_to(w, 0)));
+        }
+        if let Some(z) = self.power_zone {
+            s.push_str(&format!(" PZ{z}"));
+        }
+        if let Some((lo, hi)) = self.cadence_range() {
+            s.push_str(&format!(" {}-{}/min", round_to(lo, 0), round_to(hi, 0)));
+        }
+        if let Some(c) = self.cadence_target {
+            s.push_str(&format!(" {}/min", round_to(c, 0)));
+        }
+        if self.has_metric_alert() && self.alert_is_average() {
+            s.push_str(" avg");
         }
         if let Some(l) = &self.label {
             s.push_str(&format!(" \"{l}\""));
@@ -242,40 +378,115 @@ fn check_step(prefix: &str, step: &PlanStep, problems: &mut Vec<String>) {
             "{prefix}: a time goal is at most {MAX_GOAL_TIME_S} s (24 hours)"
         ));
     }
+    if let Some(t) = step.goal.time_s {
+        if step.goal.kind != "distance_m" {
+            problems.push(format!(
+                "{prefix}: goal.time_s goes with a distance_m goal (100 m on 2:00), not with {:?}",
+                step.goal.kind
+            ));
+        } else if !(t.is_finite() && t > 0.0 && t <= MAX_GOAL_TIME_S) {
+            problems.push(format!(
+                "{prefix}: goal.time_s must be more than 0 and at most {MAX_GOAL_TIME_S} s"
+            ));
+        }
+    }
     if let Some(z) = step.zone {
         if !(1..=5).contains(&z) {
             problems.push(format!("{prefix}: zone must be 1–5, got {z}"));
         }
     }
+    if let Some(hr) = &step.hr_bpm {
+        check_range(
+            prefix,
+            "hr_bpm",
+            hr,
+            HR_LIMITS_BPM,
+            "beats per minute, e.g. [130, 145]",
+            problems,
+        );
+    }
     if let Some(pace) = &step.pace_s_per_km {
-        let (lo, hi) = PACE_LIMITS_S_PER_KM;
-        if pace.len() != 2
-            || pace
-                .iter()
-                .any(|v| !(v.is_finite() && *v >= lo && *v <= hi))
-        {
+        check_range(
+            prefix,
+            "pace_s_per_km",
+            pace,
+            PACE_LIMITS_S_PER_KM,
+            "seconds per km, fast end first, e.g. [290, 310] for 4:50 to 5:10",
+            problems,
+        );
+    }
+    if let Some(p) = step.pace_target_s_per_km {
+        check_value(
+            prefix,
+            "pace_target_s_per_km",
+            p,
+            PACE_LIMITS_S_PER_KM,
+            "seconds per km, e.g. 300 for 5:00",
+            problems,
+        );
+    }
+    if let Some(w) = &step.power_w {
+        check_range(
+            prefix,
+            "power_w",
+            w,
+            POWER_LIMITS_W,
+            "watts, e.g. [200, 240]",
+            problems,
+        );
+    }
+    if let Some(w) = step.power_target_w {
+        check_value(
+            prefix,
+            "power_target_w",
+            w,
+            POWER_LIMITS_W,
+            "watts, e.g. 220",
+            problems,
+        );
+    }
+    if let Some(z) = step.power_zone {
+        if !(1..=MAX_POWER_ZONE).contains(&z) {
             problems.push(format!(
-                "{prefix}: pace_s_per_km must be two paces in seconds per km from {lo} to {hi}, fast end first, e.g. [290, 310] for 4:50 to 5:10"
-            ));
-        } else if pace[0] == pace[1] {
-            problems.push(format!(
-                "{prefix}: pace_s_per_km needs a range, e.g. [290, 310]; the Watch taps whenever the pace leaves it"
-            ));
-        }
-        if step.zone.is_some() {
-            problems.push(format!(
-                "{prefix}: a step has one alert on the Watch: zone or pace_s_per_km, not both"
+                "{prefix}: power_zone must be 1–{MAX_POWER_ZONE} (the Watch has 6 power zones unless the athlete changed it), got {z}"
             ));
         }
     }
-    if let Some(metric) = &step.pace_metric {
-        if !PACE_METRICS.contains(&metric.as_str()) {
+    if let Some(c) = &step.cadence {
+        check_range(
+            prefix,
+            "cadence",
+            c,
+            CADENCE_LIMITS_PER_MIN,
+            "per minute, e.g. [170, 180] steps or [85, 95] pedal turns",
+            problems,
+        );
+    }
+    if let Some(c) = step.cadence_target {
+        check_value(
+            prefix,
+            "cadence_target",
+            c,
+            CADENCE_LIMITS_PER_MIN,
+            "per minute, e.g. 175",
+            problems,
+        );
+    }
+    let alerts = step.alert_fields();
+    if alerts.len() > 1 {
+        problems.push(format!(
+            "{prefix}: a step has one alert on the Watch, this one has {}: keep one",
+            alerts.join(" and ")
+        ));
+    }
+    if let Some(metric) = &step.alert_metric {
+        if !ALERT_METRICS.contains(&metric.as_str()) {
             problems.push(format!(
-                "{prefix}: pace_metric must be current or average, got {metric:?}"
+                "{prefix}: alert_metric must be current or average, got {metric:?}"
             ));
-        } else if step.pace_s_per_km.is_none() {
+        } else if !step.has_metric_alert() {
             problems.push(format!(
-                "{prefix}: pace_metric goes with pace_s_per_km; this step has no pace alert"
+                "{prefix}: alert_metric (or pace_metric) goes with pace_s_per_km, pace_target_s_per_km, power_w or power_target_w; this step has none of them"
             ));
         }
     }
@@ -293,6 +504,40 @@ fn check_step(prefix: &str, step: &PlanStep, problems: &mut Vec<String>) {
                 "{prefix}: kind must be work or recovery, got {kind:?}"
             ));
         }
+    }
+}
+
+fn check_range(
+    prefix: &str,
+    name: &str,
+    v: &[f64],
+    (lo, hi): (f64, f64),
+    example: &str,
+    problems: &mut Vec<String>,
+) {
+    if v.len() != 2 || v.iter().any(|x| !(x.is_finite() && *x >= lo && *x <= hi)) {
+        problems.push(format!(
+            "{prefix}: {name} must be two numbers from {lo} to {hi}, {example}"
+        ));
+    } else if v[0] == v[1] {
+        problems.push(format!(
+            "{prefix}: {name} needs a range of two different numbers, {example}; the Watch taps whenever you leave it"
+        ));
+    }
+}
+
+fn check_value(
+    prefix: &str,
+    name: &str,
+    v: f64,
+    (lo, hi): (f64, f64),
+    example: &str,
+    problems: &mut Vec<String>,
+) {
+    if !(v.is_finite() && v >= lo && v <= hi) {
+        problems.push(format!(
+            "{prefix}: {name} must be a number from {lo} to {hi}, {example}"
+        ));
     }
 }
 
@@ -337,12 +582,40 @@ impl Plan {
                     self.sport
                 ));
             }
-            if s.pace_s_per_km.is_some() && !PACE_SPORTS.contains(&self.sport.as_str()) {
-                problems.push(format!(
-                    "{at}: the Watch has pace alerts for {} only, not {}; use zone",
-                    PACE_SPORTS.join(", "),
-                    self.sport
-                ));
+            let sport = self.sport.as_str();
+            for (set, what, sports) in [
+                (
+                    s.pace_s_per_km.is_some() || s.pace_target_s_per_km.is_some(),
+                    "pace alerts",
+                    &PACE_SPORTS[..],
+                ),
+                (
+                    s.power_w.is_some() || s.power_target_w.is_some(),
+                    "power alerts",
+                    &POWER_SPORTS[..],
+                ),
+                (
+                    s.power_zone.is_some(),
+                    "power zone alerts",
+                    &POWER_ZONE_SPORTS[..],
+                ),
+                (
+                    s.cadence.is_some() || s.cadence_target.is_some(),
+                    "cadence alerts",
+                    &CADENCE_SPORTS[..],
+                ),
+                (
+                    s.goal.time_s.is_some(),
+                    "a distance with a time",
+                    &DISTANCE_WITH_TIME_SPORTS[..],
+                ),
+            ] {
+                if set && !sports.contains(&sport) {
+                    problems.push(format!(
+                        "{at}: the Watch has {what} for {} only, not {sport}; use zone or hr_bpm",
+                        sports.join(", ")
+                    ));
+                }
             }
         }
         if let Some(p) = self.pool_length_m {
@@ -467,12 +740,19 @@ impl Plan {
         d
     }
 
-    /// Total planned time in seconds (time goals only), including repeats.
+    /// Total planned time in seconds (time goals, and the time of a distance with a time),
+    /// including repeats.
     pub fn planned_time_s(&self) -> f64 {
         if let Some(p) = &self.pacer {
             return p.time_s;
         }
-        let step_t = |s: &PlanStep| if s.goal.is_time() { s.goal.value } else { 0.0 };
+        let step_t = |s: &PlanStep| {
+            if s.goal.is_time() {
+                s.goal.value
+            } else {
+                s.goal.time_s.unwrap_or(0.0)
+            }
+        };
         let mut t = self.warmup.as_ref().map(step_t).unwrap_or(0.0);
         t += self.cooldown.as_ref().map(step_t).unwrap_or(0.0);
         for b in &self.blocks {
@@ -709,14 +989,14 @@ mod sport_tests {
                 None,
                 "pace alerts for run",
             ),
-            ("run", serde_json::json!([300]), None, "two paces"),
-            ("run", serde_json::json!([5, 310]), None, "two paces"),
+            ("run", serde_json::json!([300]), None, "two numbers"),
+            ("run", serde_json::json!([5, 310]), None, "two numbers"),
             ("run", serde_json::json!([300, 300]), None, "needs a range"),
             (
                 "run",
                 serde_json::json!([290, 310]),
                 Some(3),
-                "zone or pace_s_per_km",
+                "one alert on the Watch, this one has zone and pace_s_per_km",
             ),
         ] {
             let err = paced(sport, pace, zone).validate().unwrap_err().to_string();
@@ -746,15 +1026,17 @@ mod sport_tests {
         let avg = paced_with_metric(Some(serde_json::json!([290, 310])), "average");
         avg.validate().unwrap();
         let step = &avg.blocks[0].steps[0];
-        assert!(step.pace_is_average());
+        assert!(step.alert_is_average());
         assert_eq!(step.describe(), "1000 m @4:50-5:10/km avg \"1k\"");
         // kept when the plan is written back
         let back = serde_json::to_value(&avg).unwrap();
-        assert_eq!(back["blocks"][0]["steps"][0]["pace_metric"], "average");
+        // written back under its general name; pace_metric is read as the same field
+        assert_eq!(back["blocks"][0]["steps"][0]["alert_metric"], "average");
+        assert!(back["blocks"][0]["steps"][0].get("pace_metric").is_none());
 
         let cur = paced_with_metric(Some(serde_json::json!([290, 310])), "current");
         cur.validate().unwrap();
-        assert!(!cur.blocks[0].steps[0].pace_is_average());
+        assert!(!cur.blocks[0].steps[0].alert_is_average());
         assert_eq!(
             cur.blocks[0].steps[0].describe(),
             "1000 m @4:50-5:10/km \"1k\""
@@ -765,23 +1047,272 @@ mod sport_tests {
             .unwrap_err()
             .to_string();
         assert!(
-            wrong.contains("pace_metric must be current or average"),
+            wrong.contains("alert_metric must be current or average"),
             "{wrong}"
         );
         let alone = paced_with_metric(None, "average")
             .validate()
             .unwrap_err()
             .to_string();
-        assert!(
-            alone.contains("pace_metric goes with pace_s_per_km"),
-            "{alone}"
-        );
+        assert!(alone.contains("goes with pace_s_per_km"), "{alone}");
 
         // a plan without the field stays without it, so older plans and apps see no change
         let plain = paced("run", serde_json::json!([290, 310]), None);
-        assert!(!plain.blocks[0].steps[0].pace_is_average());
+        assert!(!plain.blocks[0].steps[0].alert_is_average());
+        assert!(!plain.blocks[0].steps[0].needs_app_114());
         let plain = serde_json::to_value(&plain).unwrap();
         assert!(plain["blocks"][0]["steps"][0].get("pace_metric").is_none());
+        assert!(plain["blocks"][0]["steps"][0].get("alert_metric").is_none());
+    }
+
+    fn one_step(sport: &str, step: serde_json::Value) -> Plan {
+        serde_json::from_value(serde_json::json!({
+            "name": "alerts", "sport": sport,
+            "blocks": [{"repeat": 2, "steps": [step]}]
+        }))
+        .unwrap()
+    }
+
+    fn problems(sport: &str, step: serde_json::Value) -> String {
+        match one_step(sport, step).validate() {
+            Ok(()) => String::new(),
+            Err(e) => e.to_string(),
+        }
+    }
+
+    #[test]
+    fn every_watch_alert_has_its_sports_and_limits() {
+        let ten = serde_json::json!({"type": "time_s", "value": 600});
+        // (field, value, sports that take it, describe() piece)
+        let cases = [
+            (
+                "hr_bpm",
+                serde_json::json!([145, 130]),
+                &SPORTS[..],
+                " HR 130-145",
+            ),
+            (
+                "pace_target_s_per_km",
+                serde_json::json!(300),
+                &PACE_SPORTS[..],
+                " @5:00/km",
+            ),
+            (
+                "power_w",
+                serde_json::json!([240, 200]),
+                &POWER_SPORTS[..],
+                " 200-240 W",
+            ),
+            (
+                "power_target_w",
+                serde_json::json!(220),
+                &POWER_SPORTS[..],
+                " 220 W",
+            ),
+            (
+                "power_zone",
+                serde_json::json!(3),
+                &POWER_ZONE_SPORTS[..],
+                " PZ3",
+            ),
+            (
+                "cadence",
+                serde_json::json!([180, 170]),
+                &CADENCE_SPORTS[..],
+                " 170-180/min",
+            ),
+            (
+                "cadence_target",
+                serde_json::json!(175),
+                &CADENCE_SPORTS[..],
+                " 175/min",
+            ),
+        ];
+        for (field, value, sports, piece) in cases {
+            for sport in SPORTS {
+                let mut step = serde_json::json!({"goal": ten.clone()});
+                step[field] = value.clone();
+                let err = problems(sport, step.clone());
+                if sports.contains(&sport) {
+                    assert!(err.is_empty(), "{field} on {sport}: {err}");
+                    let p = one_step(sport, step);
+                    let st = &p.blocks[0].steps[0];
+                    assert_eq!(st.describe(), format!("10:00{piece}"), "{field}");
+                    assert_eq!(st.alert_fields(), vec![field]);
+                    assert!(st.needs_app_114(), "{field}");
+                    // written back as given
+                    let back = serde_json::to_value(&p).unwrap();
+                    assert_eq!(
+                        back["blocks"][0]["steps"][0][field]
+                            .to_string()
+                            .replace(".0", ""),
+                        value.to_string(),
+                        "{field}"
+                    );
+                } else {
+                    assert!(err.contains("the Watch has"), "{field} on {sport}: {err}");
+                    assert!(err.contains(&format!("not {sport}")), "{err}");
+                }
+            }
+        }
+        // limits and shapes
+        for (field, value, says) in [
+            (
+                "hr_bpm",
+                serde_json::json!([20, 140]),
+                "hr_bpm must be two numbers from 30 to 250",
+            ),
+            (
+                "hr_bpm",
+                serde_json::json!([140, 140]),
+                "hr_bpm needs a range",
+            ),
+            (
+                "hr_bpm",
+                serde_json::json!([140]),
+                "hr_bpm must be two numbers",
+            ),
+            (
+                "pace_target_s_per_km",
+                serde_json::json!(10),
+                "pace_target_s_per_km must be a number from 30 to 1800",
+            ),
+            (
+                "power_w",
+                serde_json::json!([0, 200]),
+                "power_w must be two numbers from 1 to 3000",
+            ),
+            (
+                "power_target_w",
+                serde_json::json!(5000),
+                "power_target_w must be a number from 1 to 3000",
+            ),
+            (
+                "power_zone",
+                serde_json::json!(0),
+                "power_zone must be 1–10",
+            ),
+            (
+                "power_zone",
+                serde_json::json!(11),
+                "power_zone must be 1–10",
+            ),
+            (
+                "cadence",
+                serde_json::json!([90, 400]),
+                "cadence must be two numbers from 1 to 300",
+            ),
+            (
+                "cadence_target",
+                serde_json::json!(0),
+                "cadence_target must be a number from 1 to 300",
+            ),
+        ] {
+            let mut step = serde_json::json!({"goal": ten.clone()});
+            step[field] = value;
+            let err = problems("cycle", step);
+            assert!(err.contains(says), "{field}: {err}");
+        }
+        // one alert per step, whichever two
+        let err = problems(
+            "cycle",
+            serde_json::json!({"goal": ten.clone(), "power_w": [200, 240], "cadence": [85, 95]}),
+        );
+        assert!(
+            err.contains("this one has power_w and cadence: keep one"),
+            "{err}"
+        );
+        // a zone or a pace range alone stays readable by older apps
+        let zone = one_step("run", serde_json::json!({"goal": ten.clone(), "zone": 2}));
+        assert!(!zone.blocks[0].steps[0].needs_app_114());
+    }
+
+    #[test]
+    fn average_works_for_pace_and_power_alerts_only() {
+        let ten = serde_json::json!({"type": "time_s", "value": 600});
+        for (field, value) in [
+            ("pace_s_per_km", serde_json::json!([290, 310])),
+            ("pace_target_s_per_km", serde_json::json!(300)),
+            ("power_w", serde_json::json!([200, 240])),
+            ("power_target_w", serde_json::json!(220)),
+        ] {
+            let mut step = serde_json::json!({"goal": ten.clone(), "alert_metric": "average"});
+            step[field] = value;
+            let p = one_step("cycle", step);
+            p.validate().unwrap();
+            assert!(p.blocks[0].steps[0].alert_is_average(), "{field}");
+            assert!(p.blocks[0].steps[0].describe().ends_with(" avg"), "{field}");
+        }
+        for (field, value) in [
+            ("zone", serde_json::json!(2)),
+            ("hr_bpm", serde_json::json!([130, 145])),
+            ("power_zone", serde_json::json!(3)),
+            ("cadence", serde_json::json!([85, 95])),
+            ("cadence_target", serde_json::json!(90)),
+        ] {
+            let mut step = serde_json::json!({"goal": ten.clone(), "alert_metric": "average"});
+            step[field] = value;
+            let err = problems("cycle", step);
+            assert!(
+                err.contains(
+                    "goes with pace_s_per_km, pace_target_s_per_km, power_w or power_target_w"
+                ),
+                "{field}: {err}"
+            );
+        }
+        // Christian's spelling is read as the same field
+        let p = one_step(
+            "run",
+            serde_json::json!({"goal": ten, "pace_s_per_km": [290, 310], "pace_metric": "average"}),
+        );
+        assert_eq!(
+            p.blocks[0].steps[0].alert_metric.as_deref(),
+            Some("average")
+        );
+    }
+
+    #[test]
+    fn a_swim_distance_can_carry_its_time() {
+        let step = serde_json::json!({"goal": {"type": "distance_m", "value": 100, "time_s": 120}, "zone": 2});
+        for sport in DISTANCE_WITH_TIME_SPORTS {
+            let p = one_step(sport, step.clone());
+            p.validate().unwrap();
+            let st = &p.blocks[0].steps[0];
+            assert_eq!(st.describe(), "100 m in 2:00 Z2");
+            assert!(st.needs_app_114());
+            // 2 × 100 m, and 2 × 2:00 of planned time
+            assert_eq!(p.planned_distance_m(), 200.0);
+            assert_eq!(p.planned_time_s(), 240.0);
+            let back = serde_json::to_value(&p).unwrap();
+            assert_eq!(back["blocks"][0]["steps"][0]["goal"]["time_s"], 120.0);
+        }
+        let err = problems("run", step.clone());
+        assert!(
+            err.contains("a distance with a time for pool_swim, open_water_swim only"),
+            "{err}"
+        );
+        let err = problems(
+            "pool_swim",
+            serde_json::json!({"goal": {"type": "time_s", "value": 100, "time_s": 120}}),
+        );
+        assert!(
+            err.contains("goal.time_s goes with a distance_m goal"),
+            "{err}"
+        );
+        let err = problems(
+            "pool_swim",
+            serde_json::json!({"goal": {"type": "distance_m", "value": 100, "time_s": 0}}),
+        );
+        assert!(err.contains("goal.time_s must be more than 0"), "{err}");
+        // a plain distance goal is written back without time_s
+        let plain = serde_json::to_value(one_step(
+            "pool_swim",
+            serde_json::json!({"goal": {"type": "distance_m", "value": 100}}),
+        ))
+        .unwrap();
+        assert!(plain["blocks"][0]["steps"][0]["goal"]
+            .get("time_s")
+            .is_none());
     }
 
     fn pacer(sport: &str) -> Plan {

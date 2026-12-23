@@ -78,8 +78,18 @@
   <li>At least one block, or a <code>pacer</code> (see below). <code>repeat</code> is 1 to 99, and each block has at least one step.</li>
   <li><code>goal.type</code> is <code>time_s</code> or <code>distance_m</code> with a positive value, or <code>open</code> without one. An open step lasts until you tap on the Watch.</li>
   <li><code>zone</code>, when given, is 1 to 5. These are the Watch's own heart-rate zones, and the Watch alerts you when you leave the zone.</li>
-  <li><code>pace_s_per_km</code>, on a run or ride step, is a pace range in seconds per km, fast end first. So <code>[290, 310]</code> is 4:50 to 5:10 per km. The Watch taps when your pace leaves that range. A step has one alert, either a zone or a pace. Walks, hikes and swims have no pace alerts on the Watch.</li>
-  <li><code>pace_metric</code>, next to <code>pace_s_per_km</code>, says which pace the alert watches: <code>"current"</code> is your pace right now, <code>"average"</code> is your average pace in the step so far. GPS pace jumps a lot, so the current pace can tap often; the average stays steady. Leave it out and the app's setting decides (Import tab, Sync to Watch, Pace alerts; Current unless you change it). Needs app 1.1.4.</li>
+  <li>A step has one alert. Besides <code>zone</code>, it can be one of these. The ones marked 1.1.4 need app 1.1.4.
+    <ul>
+      <li><code>hr_bpm</code>, any sport: a heart-rate range in beats per minute, like <code>[130, 145]</code>, for when the Watch's zones don't fit you. 1.1.4.</li>
+      <li><code>pace_s_per_km</code>, run or ride: a pace range in seconds per km, fast end first. So <code>[290, 310]</code> is 4:50 to 5:10 per km. The Watch taps when your pace leaves that range. Walks, hikes and swims have no pace alerts on the Watch.</li>
+      <li><code>pace_target_s_per_km</code>, run or ride: one pace, like <code>300</code> for 5:00 per km. 1.1.4.</li>
+      <li><code>power_w</code> (a range, like <code>[200, 240]</code>) or <code>power_target_w</code> (one number), outdoor run or ride: power in watts. A ride needs a power meter. 1.1.4.</li>
+      <li><code>power_zone</code>, ride: the Watch's cycling power zone, 1 to 6 unless you changed the number of zones. 1.1.4.</li>
+      <li><code>cadence</code> (a range) or <code>cadence_target</code> (one number), outdoor run or ride: steps per minute on a run, pedal turns per minute on a ride. 1.1.4.</li>
+    </ul>
+  </li>
+  <li><code>alert_metric</code>, next to a pace or power alert, says which value it watches: <code>"current"</code> is the value right now, <code>"average"</code> is your average in the step so far. GPS pace and power jump a lot, so the current value can tap often; the average stays steady. Leave it out and a pace alert follows the app's setting (Import tab, Sync to Watch, Pace alerts; Current unless you change it), a power alert watches the current value. <code>pace_metric</code> works too. Needs app 1.1.4.</li>
+  <li>On a swim, a <code>distance_m</code> goal can carry <code>time_s</code>, the time the distance has: <code>{"type": "distance_m", "value": 100, "time_s": 120}</code> is 100 m on 2:00. Needs app 1.1.4 and iOS 18; before that it's a plain distance.</li>
   <li><code>label</code> is at most 40 characters. Write it as an instruction you can read on your wrist in the middle of a length, like "KICK on back, no board, hips up". The app cuts longer labels and logs it.</li>
   <li><code>kind</code> is <code>work</code> or <code>recovery</code>, and recovery steps are real rests.</li>
   <li>The server reports every problem in one message, so your AI can fix them all at once.</li>
@@ -92,7 +102,7 @@
   "sport": "run",
   "blocks": [
     {"repeat": 6, "steps": [
-      {"kind": "work",     "goal": {"type": "distance_m", "value": 1000}, "pace_s_per_km": [290, 310], "pace_metric": "average", "label": "1k at 10K pace"},
+      {"kind": "work",     "goal": {"type": "distance_m", "value": 1000}, "pace_s_per_km": [290, 310], "alert_metric": "average", "label": "1k at 10K pace"},
       {"kind": "recovery", "goal": {"type": "time_s", "value": 90}}
     ]}
   ]

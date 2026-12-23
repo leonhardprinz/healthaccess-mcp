@@ -710,42 +710,133 @@ struct PlanBlock: Codable, Sendable, Hashable {
     }
 }
 
+/// One step of a plan. A step has one alert: `zone` or one of the alert fields after it (1.1.4 adds all but the
+/// pace range). Same fields as `PlanStep` in core/src/model/plan.rs.
 struct PlanStep: Codable, Sendable, Hashable {
     var kind: String?
     var goal: PlanGoal
     var zone: Int?
+    /// A heart-rate range, beats per minute, either order. Every sport.
+    var hrBpm: [Double]?
     /// A pace range to alert on, seconds per km, either order: `[290, 310]` is 4:50 to 5:10 per km. Run and cycle.
     var paceSPerKm: [Double]?
-    /// `current` or `average`: which pace that alert watches. Nil leaves it to the app's setting (1.1.4).
-    var paceMetric: String?
+    /// One pace to alert around, seconds per km (WorkoutKit's speed threshold alert). Run and cycle.
+    var paceTargetSPerKm: Double?
+    /// A power range, watts, either order. Outdoor run and rides.
+    var powerW: [Double]?
+    /// One power to alert around, watts. Outdoor run and rides.
+    var powerTargetW: Double?
+    /// The Watch's cycling power zone. Rides.
+    var powerZone: Int?
+    /// A cadence range per minute (steps on a run, pedal turns on a ride), either order. Outdoor run and rides.
+    var cadence: [Double]?
+    /// One cadence to alert around, per minute. Outdoor run and rides.
+    var cadenceTarget: Double?
+    /// `current` or `average`: which value a pace or power alert watches. Nil: the app's setting for pace, current for
+    /// power. Read from `alert_metric`, or from `pace_metric` (the name a runner asked for; 1.1.4).
+    var alertMetric: String?
     var label: String?
 
     enum CodingKeys: String, CodingKey {
-        case kind, goal, zone, label
+        case kind, goal, zone, label, cadence
+        case hrBpm = "hr_bpm"
         case paceSPerKm = "pace_s_per_km"
+        case paceTargetSPerKm = "pace_target_s_per_km"
+        case powerW = "power_w"
+        case powerTargetW = "power_target_w"
+        case powerZone = "power_zone"
+        case cadenceTarget = "cadence_target"
+        case alertMetric = "alert_metric"
+    }
+
+    private enum AliasKeys: String, CodingKey {
         case paceMetric = "pace_metric"
+    }
+
+    init(kind: String? = nil, goal: PlanGoal, zone: Int? = nil, hrBpm: [Double]? = nil, paceSPerKm: [Double]? = nil,
+         paceTargetSPerKm: Double? = nil, powerW: [Double]? = nil, powerTargetW: Double? = nil, powerZone: Int? = nil,
+         cadence: [Double]? = nil, cadenceTarget: Double? = nil, alertMetric: String? = nil, label: String? = nil) {
+        self.kind = kind
+        self.goal = goal
+        self.zone = zone
+        self.hrBpm = hrBpm
+        self.paceSPerKm = paceSPerKm
+        self.paceTargetSPerKm = paceTargetSPerKm
+        self.powerW = powerW
+        self.powerTargetW = powerTargetW
+        self.powerZone = powerZone
+        self.cadence = cadence
+        self.cadenceTarget = cadenceTarget
+        self.alertMetric = alertMetric
+        self.label = label
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        kind = try c.decodeIfPresent(String.self, forKey: .kind)
+        goal = try c.decode(PlanGoal.self, forKey: .goal)
+        zone = try c.decodeIfPresent(Int.self, forKey: .zone)
+        hrBpm = try c.decodeIfPresent([Double].self, forKey: .hrBpm)
+        paceSPerKm = try c.decodeIfPresent([Double].self, forKey: .paceSPerKm)
+        paceTargetSPerKm = try c.decodeIfPresent(Double.self, forKey: .paceTargetSPerKm)
+        powerW = try c.decodeIfPresent([Double].self, forKey: .powerW)
+        powerTargetW = try c.decodeIfPresent(Double.self, forKey: .powerTargetW)
+        powerZone = try c.decodeIfPresent(Int.self, forKey: .powerZone)
+        cadence = try c.decodeIfPresent([Double].self, forKey: .cadence)
+        cadenceTarget = try c.decodeIfPresent(Double.self, forKey: .cadenceTarget)
+        label = try c.decodeIfPresent(String.self, forKey: .label)
+        alertMetric = try c.decodeIfPresent(String.self, forKey: .alertMetric)
+            ?? decoder.container(keyedBy: AliasKeys.self).decodeIfPresent(String.self, forKey: .paceMetric)
+    }
+
+    private static func ordered(_ v: [Double]?) -> (low: Double, high: Double)? {
+        guard let v, v.count == 2 else { return nil }
+        return (Swift.min(v[0], v[1]), Swift.max(v[0], v[1]))
     }
 
     /// (fast, slow) seconds per km.
     var paceRange: (fast: Double, slow: Double)? {
-        guard let p = paceSPerKm, p.count == 2 else { return nil }
-        return (Swift.min(p[0], p[1]), Swift.max(p[0], p[1]))
+        guard let r = Self.ordered(paceSPerKm) else { return nil }
+        return (r.low, r.high)
     }
+    var hrRange: (low: Double, high: Double)? { Self.ordered(hrBpm) }
+    var powerRange: (low: Double, high: Double)? { Self.ordered(powerW) }
+    var cadenceRange: (low: Double, high: Double)? { Self.ordered(cadence) }
+
+    /// The alert fields this step sets, by their plan names. The Watch takes one.
+    var alertFields: [String] {
+        [("zone", zone != nil), ("hr_bpm", hrBpm != nil), ("pace_s_per_km", paceSPerKm != nil),
+         ("pace_target_s_per_km", paceTargetSPerKm != nil), ("power_w", powerW != nil),
+         ("power_target_w", powerTargetW != nil), ("power_zone", powerZone != nil), ("cadence", cadence != nil),
+         ("cadence_target", cadenceTarget != nil)].filter(\.1).map(\.0)
+    }
+
+    /// Pace and power alerts can watch the current or the average value.
+    var hasMetricAlert: Bool { paceSPerKm != nil || paceTargetSPerKm != nil || powerW != nil || powerTargetW != nil }
 }
 
 struct PlanGoal: Codable, Sendable, Hashable {
     var type: String   // distance_m | time_s | open (ends with a tap, no value)
     var value: Double
+    /// With `distance_m` on a swim: the time the distance has, 100 m on 2:00 (pool swim distance with time, iOS 18).
+    var timeS: Double?
 
-    init(type: String, value: Double) {
+    enum CodingKeys: String, CodingKey {
+        case type, value
+        case timeS = "time_s"
+    }
+
+    init(type: String, value: Double, timeS: Double? = nil) {
         self.type = type
         self.value = value
+        self.timeS = timeS
     }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         type = try c.decode(String.self, forKey: .type)
         value = try c.decodeIfPresent(Double.self, forKey: .value) ?? 0
+        timeS = try c.decodeIfPresent(Double.self, forKey: .timeS)
     }
 }
 

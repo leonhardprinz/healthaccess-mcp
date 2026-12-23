@@ -82,6 +82,7 @@
 		CC9230B40A57E7C030AA9A89 /* CatalogBuilder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4CD4F70D172FCFD51FEA0DB6 /* CatalogBuilder.swift */; };
 		CC937CF7F933C39D70236C60 /* DriveInterest.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA725DC8468744DEE2CB31C4 /* DriveInterest.swift */; };
 		CD39179E34A721F69F41F48E /* ActivityMapping.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8878247CB4260BBCB3E1139A /* ActivityMapping.swift */; };
+		CECEAB973A01254916155A60 /* WatchAlertTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8E1855A5688FF9FB9E917CC8 /* WatchAlertTests.swift */; };
 		CFE47AF657E54A4A7074D01E /* AppSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84D1AFDDE5C4CFCEE4971A85 /* AppSettings.swift */; };
 		D707D1751FE91519B5BE9833 /* Telemetry.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0CDE67D1E67403E3F816C32 /* Telemetry.swift */; };
 		D86C3ED9FE63E2C39E9F2F04 /* BackgroundRefresh.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1665690166F63F780481AD5B /* BackgroundRefresh.swift */; };
@@ -89,7 +90,6 @@
 		D9BDF6C3878F81920124473C /* Schema.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3CBB060080A8F365C251A32E /* Schema.swift */; };
 		E053ECF5DA57B55021A62BFA /* GoogleDrive.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D9C6B352512E1055B60D1ED /* GoogleDrive.swift */; };
 		E18A6A1DA7778DD1F45243D0 /* CloudXML.swift in Sources */ = {isa = PBXBuildFile; fileRef = CBFA6D34A0EAF2263A3CCBF0 /* CloudXML.swift */; };
-		EAA2624266A8353F3CC3FDD8 /* PaceAlertTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9CF073AEA904DE4A05287EAF /* PaceAlertTests.swift */; };
 		F00080B70B3930437869219E /* PostHog in Frameworks */ = {isa = PBXBuildFile; productRef = C8F87583EB3FA974222D4C53 /* PostHog */; };
 		F1E4AB6CE8AC1C873A2D3D98 /* PromptsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EC29B320FEF7C240015A851C /* PromptsView.swift */; };
 		F22C0A151E6F77683D2BAF19 /* Components.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD25E2A91DF039308CF4D5FC /* Components.swift */; };
@@ -161,11 +161,11 @@
 		82402C4D11C6CA667E00DEFE /* PCloudDrive.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PCloudDrive.swift; sourceTree = "<group>"; };
 		84D1AFDDE5C4CFCEE4971A85 /* AppSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppSettings.swift; sourceTree = "<group>"; };
 		8878247CB4260BBCB3E1139A /* ActivityMapping.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActivityMapping.swift; sourceTree = "<group>"; };
+		8E1855A5688FF9FB9E917CC8 /* WatchAlertTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchAlertTests.swift; sourceTree = "<group>"; };
 		9078C2ADF7E65EDD8A5FF963 /* SetupMessage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SetupMessage.swift; sourceTree = "<group>"; };
 		93E7581397C82A0D1FEA40E3 /* MoreCloudTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MoreCloudTests.swift; sourceTree = "<group>"; };
 		98067AB607CFA4AD967C455D /* HealthQueries.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthQueries.swift; sourceTree = "<group>"; };
 		9A392F4395182C091F5F5489 /* TwoDrivesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TwoDrivesTests.swift; sourceTree = "<group>"; };
-		9CF073AEA904DE4A05287EAF /* PaceAlertTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PaceAlertTests.swift; sourceTree = "<group>"; };
 		A07BBDE31D98E2854A983A50 /* AppModel+Backlog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AppModel+Backlog.swift"; sourceTree = "<group>"; };
 		A24CDE279777926B5B0FE222 /* IndexBuilder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IndexBuilder.swift; sourceTree = "<group>"; };
 		AA725DC8468744DEE2CB31C4 /* DriveInterest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DriveInterest.swift; sourceTree = "<group>"; };
@@ -309,8 +309,8 @@
 				BE09F7BB32D816D9E519DEE7 /* CloudTests.swift */,
 				EC62B01500A29C853B1CB823 /* DeadlineTests.swift */,
 				93E7581397C82A0D1FEA40E3 /* MoreCloudTests.swift */,
-				9CF073AEA904DE4A05287EAF /* PaceAlertTests.swift */,
 				9A392F4395182C091F5F5489 /* TwoDrivesTests.swift */,
+				8E1855A5688FF9FB9E917CC8 /* WatchAlertTests.swift */,
 				D6EB7892D7BB2CFDF324176C /* WatchTidyTests.swift */,
 			);
 			path = HealthAccessTests;
@@ -497,8 +497,8 @@
 				53656286426349BAEEED3941 /* CloudTests.swift in Sources */,
 				1473044C2F0E0146C95D1950 /* DeadlineTests.swift in Sources */,
 				892FB48A8ED302149B477870 /* MoreCloudTests.swift in Sources */,
-				EAA2624266A8353F3CC3FDD8 /* PaceAlertTests.swift in Sources */,
 				3C94723BB76300A1D3D9F813 /* TwoDrivesTests.swift in Sources */,
+				CECEAB973A01254916155A60 /* WatchAlertTests.swift in Sources */,
 				1165D5C9275F659413233A91 /* WatchTidyTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

@@ -2,21 +2,26 @@
 
 Versions are one number for everything: the app's `MARKETING_VERSION`, the Rust crates and the npm packages (`scripts/bump-version.sh`). The app's build number counts up on its own. Dates are Europe/Ljubljana.
 
-## Unreleased (next: 1.1.4, app and server): average-pace alerts for runs and rides
+## Unreleased (next: 1.1.4, app and server): every Watch alert and goal, and average-pace alerts
 
-Asked for by a runner on 23 Dec 2026: alerts on the current GPS pace tapped all the time on long repeats.
+Asked for by a runner on 23 Dec 2026: alerts on the current GPS pace tapped all the time on long repeats. Plans could use 2 of WorkoutKit's 9 alerts; now they use all of them.
 
 ### New
-- **Pace alerts can watch your average pace.** A run or ride step with a pace range used to alert on the current pace only. GPS pace jumps, so the Watch tapped often, and the Watch shows heart rate next to average pace but not next to current pace. A step may now carry `"pace_metric": "average"` (the step's average pace so far) or `"current"`. Uses WorkoutKit's `WorkoutAlertMetric`.
+- **Pace alerts can watch your average pace.** A run or ride step with a pace range used to alert on the current pace only. GPS pace jumps, so the Watch tapped often. A step may now carry `"alert_metric": "average"` (the step's average so far) or `"current"`; `"pace_metric"`, the name the runner asked for, is read the same. Uses WorkoutKit's `WorkoutAlertMetric`.
 - **Pace alerts setting** (Import tab → Sync to Watch): Current or Average, for the run and ride steps whose plan does not say. Current by default, so plans and Watches work as before until you change it. A plan already on the Watch keeps its alerts until you put it on again.
-- See parts says "average" next to such a pace range.
+- **Every Watch alert in plans.** Besides a heart-rate zone and a pace range, a step's one alert can be a heart-rate range in bpm (every sport), a pace target, a power range or target (outdoor run, rides), a cycling power zone (rides), or a cadence range or target (outdoor run, rides). Power alerts can watch the average too.
+- **Swim sets on a send-off.** A swim distance can carry its time, 100 m on 2:00, as WorkoutKit's pool swim distance-with-time goal (iOS 18; a plain distance before).
+- See parts names every alert ("130–145 bpm", "200–240 W, average", "175 per min") and the send-off ("100 m in 2:00").
 
 ### Server and plan format
-- `healthaccess.plan.v1` steps take an optional `pace_metric` (`current` or `average`), only next to `pace_s_per_km`. `push_plan` checks it and says when the app must be 1.1.4. An older app reads the plan and alerts on the current pace. The in-app guide for AIs that write plans into a cloud drive, `docs/schema.md`, `docs/mcp.md` and the plans page say how to use it.
+- `healthaccess.plan.v1` steps take `hr_bpm`, `pace_target_s_per_km`, `power_w`, `power_target_w`, `power_zone`, `cadence`, `cadence_target` and `alert_metric`; a `distance_m` goal takes `time_s` on swims. All optional, so every older plan stays valid. `push_plan` checks sports and limits, refuses two alerts on one step, and says when the app must be 1.1.4. An older app reads the plan, puts the steps on the Watch without the new alerts, alerts on the current pace and treats a distance with a time as a plain distance.
+- No calorie goals: WorkoutKit takes none in a custom workout, for any sport.
+- The plan prompts, the in-app guide for AIs that write plans into a cloud drive, `docs/schema.md` (with a table of every alert), `docs/mcp.md` and the plans page say how to use them.
 
 ### For developers
-- If WorkoutKit refuses an average pace alert for an activity, the app uses the current pace and logs it.
-- Tests: `core` (`pace_metric_picks_average_or_current_pace_for_the_alert`), `mcp/tests/stdio.rs` (`push_plan_keeps_the_pace_metric_of_a_run`), `HealthAccessTests/PaceAlertTests.swift`.
+- The sport tables in `core/src/model/plan.rs` and `PlanInstaller` follow WorkoutKit's `supportsAlert` and `supportsGoal` on iOS 27.3; `WatchAlertTests.testTheSportTablesMatchWorkoutKit` checks them against WorkoutKit itself.
+- If WorkoutKit refuses an average alert for an activity, the app uses the current value and logs it; a power alert with a metric needs iOS 17.4, before that it watches the current power.
+- Tests: `core` (`every_watch_alert_has_its_sports_and_limits`, `average_works_for_pace_and_power_alerts_only`, `a_swim_distance_can_carry_its_time`, `pace_metric_picks_average_or_current_pace_for_the_alert`), `mcp/tests/stdio.rs` (`push_plan_keeps_every_watch_alert_and_the_swim_send_off`), `HealthAccessTests/WatchAlertTests.swift`.
 
 ## 1.1.3 (app build 40, app only), 2026-12-13: a stuck workout no longer stops the sync, the latest plan up top, Put on Watch again, and a tidy Watch
 

@@ -9,7 +9,8 @@ extension PlanDoc {
         let label: String     // the wrist label, or the kind when the AI gave none
         let goal: String      // "200 m" | "0:45" | "until you tap"
         let zone: Int?
-        /// "4:50–5:10 per km", or "30.0–33.0 km/h" on a bike: the Watch taps outside it.
+        /// The step's alert other than a heart-rate zone: "4:50–5:10 per km", "30.0–33.0 km/h" on a bike, "130–145 bpm",
+        /// "200–240 W, average", "power zone 3", "170–180 per min".
         var pace: String? = nil
 
         /// "FR easy, long strokes · 200 m · zone 1"
@@ -55,7 +56,7 @@ extension PlanDoc {
         func seconds(_ s: PlanStep?) -> Double {
             guard let s else { return 0 }
             switch s.goal.type {
-            case "distance_m": return s.goal.value * secondsPerMetre
+            case "distance_m": return s.goal.timeS ?? s.goal.value * secondsPerMetre
             case "open": return 45
             default: return s.goal.value
             }
@@ -94,7 +95,9 @@ extension PlanDoc {
         }
         func goalText(_ s: PlanStep) -> String {
             switch s.goal.type {
-            case "distance_m": return Format.distance(s.goal.value)
+            case "distance_m":
+                if let t = s.goal.timeS { return "\(Format.distance(s.goal.value)) in \(Format.duration(safeInt(t) ?? 0))" }
+                return Format.distance(s.goal.value)
             case "open": return "until you tap"
             default: return Format.duration(safeInt(s.goal.value) ?? 0)
             }
@@ -108,12 +111,25 @@ extension PlanDoc {
             }
         }
         func paceText(_ s: PlanStep) -> String? {
-            guard let p = s.paceRange else { return nil }
-            let average = s.paceMetric == PaceAlertMetric.average.rawValue ? ", average" : ""
-            if sport == "cycle" || sport == "indoor_cycle" {
-                return String(format: "%.1f–%.1f km/h", 3600 / p.slow, 3600 / p.fast) + average
+            // Every alert but the heart-rate zone, which has its own column.
+            let average = s.hasMetricAlert && s.alertMetric == PaceAlertMetric.average.rawValue ? ", average" : ""
+            let ride = sport == "cycle" || sport == "indoor_cycle"
+            func n(_ v: Double) -> String { String(Int(v.rounded())) }
+            if let p = s.paceRange {
+                if ride { return String(format: "%.1f–%.1f km/h", 3600 / p.slow, 3600 / p.fast) + average }
+                return "\(Format.duration(safeInt(p.fast) ?? 0))–\(Format.duration(safeInt(p.slow) ?? 0)) per km" + average
             }
-            return "\(Format.duration(safeInt(p.fast) ?? 0))–\(Format.duration(safeInt(p.slow) ?? 0)) per km" + average
+            if let p = s.paceTargetSPerKm {
+                if ride { return String(format: "%.1f km/h", 3600 / p) + average }
+                return "\(Format.duration(safeInt(p) ?? 0)) per km" + average
+            }
+            if let r = s.hrRange { return "\(n(r.low))–\(n(r.high)) bpm" }
+            if let r = s.powerRange { return "\(n(r.low))–\(n(r.high)) W" + average }
+            if let w = s.powerTargetW { return "\(n(w)) W" + average }
+            if let z = s.powerZone { return "power zone \(z)" }
+            if let r = s.cadenceRange { return "\(n(r.low))–\(n(r.high)) per min" }
+            if let c = s.cadenceTarget { return "\(n(c)) per min" }
+            return nil
         }
         var out: [Part] = []
         if let w = warmup {
