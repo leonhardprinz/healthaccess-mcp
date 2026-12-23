@@ -2,7 +2,7 @@
 
 Versions are one number for everything: the app's `MARKETING_VERSION`, the Rust crates and the npm packages (`scripts/bump-version.sh`). The app's build number counts up on its own. Dates are Europe/Ljubljana.
 
-## Unreleased (next: 1.1.4, app and server): every sport, every Watch alert and goal, and average-pace alerts
+## 1.1.4 (app build 41, app and server), 2026-12-23: every sport, every Watch alert and goal, and average-pace alerts
 
 Asked for by a runner on 23 Dec 2026: alerts on the current GPS pace tapped all the time on long repeats. Plans could use 2 of WorkoutKit's 9 alerts and 12 of the Watch's sports; now they use all of them.
 
