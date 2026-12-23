@@ -527,6 +527,8 @@ impl WorkoutFile {
             .chain(plan.blocks.iter().flat_map(|b| b.steps.iter()))
             .chain(plan.cooldown.iter());
         if plan.pacer.is_some()
+            || plan.single_goal.is_some()
+            || plan.multisport.is_some()
             || steps.into_iter().any(|s| {
                 s.goal.is_open()
                     || s.goal.time_s.is_some()
@@ -534,7 +536,7 @@ impl WorkoutFile {
             })
         {
             return Err(Error::Codec(
-                "a .workout file holds time and distance steps with zone alerts only (no pacer, no open steps, no other alerts, no distance with a time)"
+                "a .workout file holds time and distance steps with zone alerts only (no pacer, single goal or multisport, no open steps, no other alerts, no distance with a time)"
                     .into(),
             ));
         }
@@ -610,6 +612,8 @@ impl WorkoutFile {
             created_at: None,
             scheduled_for: None,
             pacer: None,
+            single_goal: None,
+            multisport: None,
         })
     }
 }

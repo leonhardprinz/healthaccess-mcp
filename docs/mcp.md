@@ -178,8 +178,9 @@ missing or stale index never hides a file that exists).
 
 ### `list_workouts {since?, sport?, limit?=20}` (read-only)
 
-`since`: `YYYY-MM-DD` or RFC 3339. `sport`: `pool_swim`, `indoor_row`, `cycle`, `walk`,
-`run` (`swim` matches both swim kinds). Rows come from `index.json` (or a scan of
+`since`: `YYYY-MM-DD` or RFC 3339. `sport`: an activity code (`pool_swim`, `indoor_row`, `cycle`,
+`walk`, `run`, `other:57`) or a name (`yoga`, `downhill_ski`), whole or in part (`swim` matches both
+swim kinds). Each row carries `activity_name`, the readable name of its activity (`other:57` is `yoga`). Rows come from `index.json` (or a scan of
 `workouts/` when the index is absent), deduplicated, newest first. `effort`,
 `effort_source`, `rated` and `plan_name` are read from the workout file, because the
 app's index can lag behind the files.
@@ -196,7 +197,7 @@ app's index can lag behind the files.
   "total_workouts": 2, "matched": 1, "returned": 1,
   "rows": [{
     "id": "7A1C3E90-5B2D-4F61-9C8E-2A7D40B6E1F3", "short_id": "7A1C3E90",
-    "start": "2026-05-14T05:12:04Z", "activity": "pool_swim",
+    "start": "2026-05-14T05:12:04Z", "activity": "pool_swim", "activity_name": "pool_swim",
     "duration_s": 2166, "distance_m": 1200, "avg_hr": 129,
     "effort": 6, "effort_source": "apple", "rated": true, "plan_name": "S12",
     "file": "workouts/2026-05-14_0712_PoolSwim_7A1C3E90.json",
@@ -346,18 +347,23 @@ Validates a `healthaccess.plan.v1` plan and writes `plans/<id>.json` with
 it as "Your AI wrote S30"; the athlete taps Put on Watch; the app installs it through
 WorkoutKit and writes `plans/<id>.status.json`.
 
-Rules: `sport` is one of `run`, `indoor_run`, `walk`, `hike`, `cycle`, `indoor_cycle`, `pool_swim`, `open_water_swim`, `indoor_row`, `hiit`, `elliptical` or `strength` (`hiit`, `elliptical` and `strength` take no distance goals); `name` non-empty, at most 40 characters;
+Rules: `sport` is one of the 83 sports in [`sports.md`](sports.md) (runs, walks, hikes, wheelchair, rides, swims, rows,
+paddle, skiing, snowboard, skating, strength, HIIT, yoga, pilates, dance, racket and field sports and more) or `multisport`;
+distance goals only on sports with distance there (not `indoor_row`); `name` non-empty, at most 40 characters;
 at least one block, `repeat` 1 to 99, each with at least one step, or instead a `pacer`
-`{distance_m, time_s}` for `run` or `cycle` (a race: one distance in one time, no steps); `goal.type` is
+`{distance_m, time_s}` for `run`, `wheelchair_run` or `cycle` (a race: one distance in one time, no steps), a
+`single_goal` `{type, value}` (`time_s`, `distance_m`, `energy_kcal` or `open`: one goal for the whole workout, the only
+way to a calorie goal; app 1.1.4), or with `sport` `multisport` a `multisport` `{legs}` (2 to 10 of `pool_swim`,
+`open_water_swim`, `cycle`, `indoor_cycle`, `run`, `indoor_run`, a change of sport each time; app 1.1.4); `goal.type` is
 `time_s` or `distance_m` with a positive value, or `open` without one (the step lasts until the
 athlete taps: one per strength set, exercise, reps and weight in the label); on a swim a `distance_m` goal may carry
 `time_s` (100 m on 2:00; app 1.1.4). One alert per step: `zone` 1 to 5 (the Watch's own HR zones) or `hr_bpm: [low, high]`
 on any sport; on `run`, `indoor_run`, `cycle` and `indoor_cycle` steps `pace_s_per_km: [fast, slow]` or
-`pace_target_s_per_km`; on `run` (outdoor), `cycle` and `indoor_cycle` steps `power_w: [low, high]`, `power_target_w`,
+`pace_target_s_per_km` (on `wheelchair_run` a pace range on the average only); on `run` (outdoor), `cycle` and `indoor_cycle` steps `power_w: [low, high]`, `power_target_w`,
 `cadence: [low, high]` or `cadence_target`; on rides `power_zone`. Next to a pace or power alert an optional
 `alert_metric` (`pace_metric` is read the same) `current` or `average` says which value it watches; left out, a pace
 alert follows the athlete's setting in the app and a power alert watches the current value. Everything but `zone` and
-`pace_s_per_km` needs app 1.1.4. The full table is in `schema.md`;
+`pace_s_per_km`, and every sport beyond the first twelve, needs app 1.1.4. The full table is in `schema.md`;
 `label` at most 40 characters; `kind` is `work` or `recovery`. Every violation is
 reported in one message. Labels are what the athlete reads on the wrist and what names
 the executed steps later, so make them instructions.

@@ -25,24 +25,9 @@ struct PlanItem: Identifiable, Sendable, Hashable {
 
 /// plans/*.json → WorkoutKit. Validation, building, authorization, scheduling and status files.
 enum PlanInstaller {
-    /// Same list as `SPORTS` in core/src/model/plan.rs.
-    static let supportedSports = ["run", "indoor_run", "walk", "hike", "cycle", "indoor_cycle",
-                                  "pool_swim", "open_water_swim", "indoor_row", "hiit", "elliptical", "strength"]
-    /// Sports the Watch measures no distance for: time or open goals.
-    static let noDistanceSports = ["hiit", "elliptical", "strength"]
-    /// Sports a plan can be a pacer for (one distance in one time). Same as `PACER_SPORTS` in core.
-    static let pacerSports = ["run", "cycle"]
-    /// Sports whose steps can carry a pace alert, a range or a target. Same as `PACE_SPORTS` in core.
-    static let paceSports = ["run", "indoor_run", "cycle", "indoor_cycle"]
-    /// Sports whose steps can carry a power range or target. Same as `POWER_SPORTS` in core; `WatchAlertTests` checks
-    /// these tables against WorkoutKit's own `supportsAlert` and `supportsGoal`.
-    static let powerSports = ["run", "cycle", "indoor_cycle"]
-    /// Sports whose steps can carry a power zone (the Watch's cycling power zones). Same as `POWER_ZONE_SPORTS`.
-    static let powerZoneSports = ["cycle", "indoor_cycle"]
-    /// Sports whose steps can carry a cadence range or target. Same as `CADENCE_SPORTS`.
-    static let cadenceSports = ["run", "cycle", "indoor_cycle"]
-    /// Sports whose distance goal can carry a time (pool swim distance with time, iOS 18). Same as `DISTANCE_WITH_TIME_SPORTS`.
-    static let distanceWithTimeSports = ["pool_swim", "open_water_swim"]
+    /// The sports a plan can have and what the Watch takes for each: `Sports` (generated from docs/sports.json, the
+    /// table the server reads too). `WatchAlertTests` checks it against WorkoutKit's own answers.
+    static var supportedSports: [String] { Sports.all.map(\.sport) + ["multisport"] }
     /// Current schema tag plus the pre-rename alias, accepted forever.
     static let acceptedSchemas = ["healthaccess.plan.v1", "tide.plan.v1"]
 
@@ -83,24 +68,56 @@ enum PlanInstaller {
         guard !plan.id.isEmpty, !plan.name.isEmpty else { throw HealthAccessError("id and name are required") }
         guard plan.name.count <= 40 else { throw HealthAccessError("name is longer than 40 characters") }
         if let pool = plan.poolLengthM, !(pool.isFinite && pool > 0 && pool <= 100) { throw HealthAccessError("pool length must be 1 to 100 m") }
-        guard supportedSports.contains(plan.sport) else { throw HealthAccessError("sport must be one of \(supportedSports.joined(separator: ", ")), got \(plan.sport)") }
+        let hasSteps = !plan.blocks.isEmpty || plan.warmup != nil || plan.cooldown != nil
+        guard [plan.pacer != nil, plan.singleGoal != nil, plan.multisport != nil].filter({ $0 }).count <= 1 else {
+            throw HealthAccessError("a plan is one kind: steps, a pacer, a single goal or multisport")
+        }
+        if let multi = plan.multisport {
+            guard plan.sport == "multisport" else { throw HealthAccessError("a plan with multisport legs has sport multisport") }
+            guard !hasSteps else { throw HealthAccessError("a multisport plan has no warm-up, blocks or cool-down") }
+            guard (2...10).contains(multi.legs.count) else { throw HealthAccessError("a multisport plan has 2 to 10 legs") }
+            for leg in multi.legs where !Sports.multisportLegs.contains(leg) {
+                throw HealthAccessError("\(leg) is not a multisport leg (\(Sports.multisportLegs.joined(separator: ", ")))")
+            }
+            return
+        }
+        guard let spec = Sports.spec(plan.sport) else {
+            throw HealthAccessError("sport \(plan.sport) is not one this app knows; an update may know it")
+        }
+        if let goal = plan.singleGoal {
+            guard !hasSteps else { throw HealthAccessError("a single-goal plan has no warm-up, blocks or cool-down") }
+            let limits: [String: Double] = ["time_s": 86_400, "distance_m": 1_000_000, "energy_kcal": 10_000]
+            if goal.type == "open" { return }
+            guard let limit = limits[goal.type] else { throw HealthAccessError("single goal type must be time_s, distance_m, energy_kcal or open") }
+            guard goal.type != "distance_m" || spec.distance else { throw HealthAccessError("the Watch measures no distance for \(plan.sport)") }
+            guard goal.value.isFinite, goal.value > 0, goal.value <= limit else { throw HealthAccessError("single goal value must be more than 0 and at most \(Int(limit))") }
+            return
+        }
         let allSteps = [plan.warmup, plan.cooldown].compactMap { $0 } + plan.blocks.flatMap(\.steps)
-        if noDistanceSports.contains(plan.sport), allSteps.contains(where: { $0.goal.type == "distance_m" }) {
+        if !spec.distance, allSteps.contains(where: { $0.goal.type == "distance_m" }) {
             throw HealthAccessError("the Watch measures no distance for \(plan.sport)")
         }
-        let sportRules: [(String, [String], (PlanStep) -> Bool)] = [
-            ("pace alerts", paceSports, { $0.paceSPerKm != nil || $0.paceTargetSPerKm != nil }),
-            ("power alerts", powerSports, { $0.powerW != nil || $0.powerTargetW != nil }),
-            ("power zone alerts", powerZoneSports, { $0.powerZone != nil }),
-            ("cadence alerts", cadenceSports, { $0.cadence != nil || $0.cadenceTarget != nil }),
-            ("a distance with a time", distanceWithTimeSports, { $0.goal.timeS != nil }),
+        let sportRules: [(String, (SportSpec) -> Bool, (PlanStep) -> Bool)] = [
+            ("pace alerts", { $0.pace }, { $0.paceSPerKm != nil || $0.paceTargetSPerKm != nil }),
+            ("power alerts", { $0.power }, { $0.powerW != nil || $0.powerTargetW != nil }),
+            ("power zone alerts", { $0.powerZone }, { $0.powerZone != nil }),
+            ("cadence alerts", { $0.cadence }, { $0.cadence != nil || $0.cadenceTarget != nil }),
+            ("a distance with a time", { $0.sendOff }, { $0.goal.timeS != nil }),
         ]
-        for (what, sports, uses) in sportRules where !sports.contains(plan.sport) && allSteps.contains(where: uses) {
-            throw HealthAccessError("the Watch has \(what) for \(sports.joined(separator: ", ")) only, not \(plan.sport)")
+        for (what, has, uses) in sportRules where !has(spec) && allSteps.contains(where: uses) {
+            throw HealthAccessError("the Watch has \(what) for \(Sports.names(where: has)) only, not \(plan.sport)")
+        }
+        if spec.paceAverageOnly {
+            if allSteps.contains(where: { $0.paceTargetSPerKm != nil }) {
+                throw HealthAccessError("the Watch has an average pace range only on \(plan.sport), not a pace target")
+            }
+            if allSteps.contains(where: { $0.paceSPerKm != nil && $0.alertMetric == PaceAlertMetric.current.rawValue }) {
+                throw HealthAccessError("on \(plan.sport) the Watch alerts on the average pace only")
+            }
         }
         if let pacer = plan.pacer {
-            guard pacerSports.contains(plan.sport) else { throw HealthAccessError("a pacer works for run and cycle only") }
-            guard plan.blocks.isEmpty, plan.warmup == nil, plan.cooldown == nil else {
+            guard spec.pacer else { throw HealthAccessError("a pacer works for \(Sports.names { $0.pacer }) only") }
+            guard !hasSteps else {
                 throw HealthAccessError("a pacer plan has no warm-up, blocks or cool-down")
             }
             guard pacer.distanceM.isFinite, pacer.distanceM > 0, pacer.distanceM <= 1_000_000,
@@ -174,30 +191,18 @@ enum PlanInstaller {
     }
 
     static func activity(for sport: String) -> (type: HKWorkoutActivityType, location: HKWorkoutSessionLocationType) {
-        switch sport {
-        case "run": return (.running, .outdoor)
-        case "indoor_run": return (.running, .indoor)
-        case "walk": return (.walking, .outdoor)
-        case "hike": return (.hiking, .outdoor)
-        case "cycle": return (.cycling, .outdoor)
-        case "indoor_cycle": return (.cycling, .indoor)
-        case "open_water_swim": return (.swimming, .outdoor)
-        case "indoor_row": return (.rowing, .indoor)
-        case "hiit": return (.highIntensityIntervalTraining, .indoor)
-        case "elliptical": return (.elliptical, .indoor)
-        case "strength": return (.traditionalStrengthTraining, .indoor)
-        default: return (.swimming, .indoor)
-        }
+        if sport == "multisport" { return (.swimBikeRun, .outdoor) }
+        guard let spec = Sports.spec(sport) else { return (.other, .unknown) }
+        return (spec.activity, spec.location)
     }
 
-    /// The activity code the exported workout will carry for a plan of this sport, for the ±2 h fallback match.
-    static func exportActivity(for sport: String) -> String {
-        switch sport {
-        case "indoor_run": return "run"
-        case "indoor_cycle": return "cycle"
-        case "hike", "hiit", "elliptical", "strength": return "other:\(activity(for: sport).type.rawValue)"
-        default: return sport
-        }
+    /// Whether an exported workout with this activity code can be the run of a plan of this sport, for the ±2 h
+    /// fallback match: the sport's `matches` (a strength plan takes both strength kinds; a pool swim plan an
+    /// open-water swim too).
+    static func activityFits(_ activity: String, sport: String) -> Bool {
+        if sport == "multisport" { return activity == "other:\(HKWorkoutActivityType.swimBikeRun.rawValue)" }
+        if sport == "pool_swim" || sport == "open_water_swim" { return activity == "pool_swim" || activity == "open_water_swim" }
+        return Sports.spec(sport)?.matches.contains(activity) ?? false
     }
 
     struct Built: Sendable {
@@ -212,6 +217,39 @@ enum PlanInstaller {
     /// `paceMetric`: the app's setting, for pace alerts on steps whose plan names no `alert_metric`.
     static func build(_ plan: PlanDoc, paceMetric: PaceAlertMetric = .current) throws -> Built {
         let (type, location) = activity(for: plan.sport)
+        if let multi = plan.multisport {
+            // WorkoutKit's swim-bike-run: the Watch moves from leg to leg and records the transitions.
+            let legs: [SwimBikeRunWorkout.Activity] = try multi.legs.map { leg in
+                let (t, l) = activity(for: leg)
+                switch t {
+                case .swimming: return .swimming(l == .outdoor ? .openWater : .pool)
+                case .cycling: return .cycling(l)
+                case .running: return .running(l)
+                default: throw HealthAccessError("\(leg) is not a multisport leg")
+                }
+            }
+            guard SwimBikeRunWorkout.supportsActivityOrdering(legs) else {
+                throw HealthAccessError("the Watch does not take the legs \(multi.legs.joined(separator: ", ")) in this order")
+            }
+            let workout = SwimBikeRunWorkout(activities: legs, displayName: plan.name)
+            return Built(plan: WorkoutPlan(.swimBikeRun(workout), id: stableID(plan.id)), warnings: [])
+        }
+        if let one = plan.singleGoal {
+            // WorkoutKit's single-goal workout: the only kind that takes a calorie goal.
+            let goal: WorkoutGoal
+            switch one.type {
+            case "distance_m": goal = .distance(one.value, .meters)
+            case "energy_kcal": goal = .energy(one.value, .kilocalories)
+            case "open": goal = .open
+            default: goal = .time(one.value, .seconds)
+            }
+            guard SingleGoalWorkout.supportsGoal(goal, activity: type, location: location) else {
+                throw HealthAccessError("the Watch takes no \(one.type) goal for \(plan.sport)")
+            }
+            let swimming: HKWorkoutSwimmingLocationType = type != .swimming ? .unknown : (location == .outdoor ? .openWater : .pool)
+            let workout = SingleGoalWorkout(activity: type, location: location, swimmingLocation: swimming, goal: goal)
+            return Built(plan: WorkoutPlan(.goal(workout), id: stableID(plan.id)), warnings: [])
+        }
         if let pacer = plan.pacer {
             // WorkoutKit's pacer: the Watch shows ahead of or behind the even pace for the whole distance.
             guard PacerWorkout.supportsActivity(type) else { throw HealthAccessError("WorkoutKit has no pacer for \(type.humanName)") }
@@ -292,7 +330,10 @@ enum PlanInstaller {
     static func workoutAlert(_ step: PlanStep, type: HKWorkoutActivityType, location: HKWorkoutSessionLocationType,
                              paceMetric: PaceAlertMetric, context: String, warnings: inout [String]) -> (any WorkoutAlert)? {
         func supported(_ a: any WorkoutAlert) -> Bool { CustomWorkout.supportsAlert(a, activity: type, location: location) }
-        let named = step.alertMetric.flatMap(PaceAlertMetric.init(rawValue:))
+        var named = step.alertMetric.flatMap(PaceAlertMetric.init(rawValue:))
+        // A wheelchair run takes pace alerts on the average pace only.
+        if let spec = Sports.all.first(where: { $0.activity == type && $0.location == location }), spec.paceAverageOnly,
+           step.paceSPerKm != nil { named = .average }
         // Builds the alert with the wanted metric, falling back to current when WorkoutKit says no to the average.
         func metered(_ what: String, _ wanted: PaceAlertMetric, _ make: (WorkoutAlertMetric) -> any WorkoutAlert) -> (any WorkoutAlert)? {
             var a = make(wanted.workoutKit)

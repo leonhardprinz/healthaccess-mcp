@@ -13,7 +13,7 @@ git ls-files -z site | while IFS= read -r -d '' f; do
 done
 rm -f dist/site/vercel.json
 mkdir -p dist/site/ref
-cp docs/mcp.md docs/schema.md docs/prompts.md docs/export-coverage.md dist/site/ref/
+cp docs/mcp.md docs/schema.md docs/prompts.md docs/export-coverage.md docs/sports.md docs/sports.json dist/site/ref/
 mkdir -p dist/site/examples
 git ls-files -z examples | while IFS= read -r -d '' f; do
   rel="${f#examples/}"

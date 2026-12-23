@@ -802,9 +802,13 @@ fn starts_without_a_folder_and_finds_it_later() {
 fn push_plan_keeps_every_watch_alert_and_the_swim_send_off() {
     let tmp = tempfile::tempdir().unwrap();
     std::fs::create_dir_all(tmp.path().join("workouts")).unwrap();
+    // one yoga session, which Apple's number names
     std::fs::write(
         tmp.path().join("index.json"),
-        r#"{"schema":"healthaccess.index.v1","workouts":[]}"#,
+        r#"{"schema":"healthaccess.index.v1","workouts":[{"id":"5E7A0C11-0000-4000-8000-000000000001",
+            "file":"workouts/2026-12-20_0800_Yoga_5E7A0C11.json","activity":"other:57",
+            "start":"2026-12-20T08:00:00Z","duration_s":1800,"distance_m":null,"avg_hr":95,
+            "effort":null,"plan_name":null}]}"#,
     )
     .unwrap();
     let mut s = Session::start(tmp.path());
@@ -856,10 +860,7 @@ fn push_plan_keeps_every_watch_alert_and_the_swim_send_off() {
     assert!(steps[0].get("pace_metric").is_none(), "{steps}");
     assert!(steps[1].get("alert_metric").is_none(), "{steps}");
     assert!(
-        plan["next"]
-            .as_str()
-            .unwrap()
-            .contains("from version 1.1.4"),
+        plan["next"].as_str().unwrap().contains("new in app 1.1.4"),
         "{plan}"
     );
     let id = plan["id"].as_str().unwrap();
@@ -919,10 +920,7 @@ fn push_plan_keeps_every_watch_alert_and_the_swim_send_off() {
     assert_eq!(steps[0]["alert_metric"], "average");
     assert_eq!(nums(&steps[1]["cadence"]), vec![95.0, 105.0]);
     assert_eq!(steps[2]["power_zone"], 1);
-    assert!(ride["next"]
-        .as_str()
-        .unwrap()
-        .contains("from version 1.1.4"));
+    assert!(ride["next"].as_str().unwrap().contains("new in app 1.1.4"));
     let (err, swim) = s.tool_text(
         8,
         "push_plan",
@@ -951,4 +949,63 @@ fn push_plan_keeps_every_watch_alert_and_the_swim_send_off() {
             .contains("power alerts for run, cycle, indoor_cycle only, not indoor_run"),
         "{bad}"
     );
+
+    // the Watch's other sports, one goal, multisport, readable names
+    let (err, yoga) = s.tool_text(
+        10,
+        "push_plan",
+        json!({"plan": {"name": "Burn 300", "sport": "yoga",
+            "single_goal": {"type": "energy_kcal", "value": 300}}}),
+    );
+    assert!(!err, "{yoga}");
+    assert_eq!(yoga["plan"]["single_goal"]["type"], "energy_kcal");
+    assert!(yoga["next"].as_str().unwrap().contains("app 1.1.4"));
+    let (err, tri) = s.tool_text(
+        11,
+        "push_plan",
+        json!({"plan": {"name": "Sprint tri", "sport": "multisport",
+            "multisport": {"legs": ["open_water_swim", "cycle", "run"]}}}),
+    );
+    assert!(!err, "{tri}");
+    assert_eq!(tri["plan"]["multisport"]["legs"][2], "run");
+    let (err, ski) = s.tool_text(
+        12,
+        "push_plan",
+        json!({"plan": {"name": "Skate ski", "sport": "cross_country_ski",
+            "blocks": [{"repeat": 4, "steps": [
+                {"goal": {"type": "distance_m", "value": 2000}, "hr_bpm": [140, 155]},
+                {"kind": "recovery", "goal": {"type": "time_s", "value": 120}}]}]}}),
+    );
+    assert!(!err, "{ski}");
+    let (err, row) = s.tool_text(
+        13,
+        "push_plan",
+        json!({"plan": {"name": "Erg", "sport": "indoor_row",
+            "blocks": [{"repeat": 1, "steps": [{"goal": {"type": "distance_m", "value": 2000}}]}]}}),
+    );
+    assert!(err, "{row}");
+    assert!(
+        row.as_str()
+            .unwrap()
+            .contains("measures no distance for indoor_row"),
+        "{row}"
+    );
+    let (err, list) = s.tool_text(14, "list_workouts", json!({"limit": 50}));
+    assert!(!err, "{list}");
+    let rows = list["rows"].as_array().expect("rows").clone();
+    assert_eq!(rows.len(), 1, "{list}");
+    assert_eq!(rows[0]["activity_name"], "yoga");
+    let (_, yoga_rows) = s.tool_text(15, "list_workouts", json!({"sport": "yoga"}));
+    assert_eq!(
+        yoga_rows["rows"].as_array().map(Vec::len),
+        Some(1),
+        "{yoga_rows}"
+    );
+    for row in &rows {
+        assert!(row["activity_name"].is_string(), "{row}");
+        assert!(
+            !row["activity_name"].as_str().unwrap().starts_with("other:"),
+            "{row}"
+        );
+    }
 }

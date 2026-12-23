@@ -31,6 +31,7 @@ pub mod handshake;
 pub mod hk_types;
 pub mod model;
 pub mod prompts;
+pub mod sports;
 pub mod store;
 pub mod util;
 

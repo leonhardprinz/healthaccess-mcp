@@ -133,7 +133,8 @@ pub struct ListWorkoutsParams {
     /// Only workouts starting on or after this date (`YYYY-MM-DD` or RFC 3339).
     #[serde(default)]
     pub since: Option<String>,
-    /// Activity filter: `pool_swim`, `indoor_row`, `cycle`, `walk`, `run` (`swim` matches both swim kinds).
+    /// Activity filter: a code (`pool_swim`, `indoor_row`, `cycle`, `walk`, `run`, `other:57`) or a
+    /// name (`yoga`, `downhill_ski`, `strength`), whole or in part (`swim` matches both swim kinds).
     #[serde(default)]
     pub sport: Option<String>,
     /// Maximum rows, default 20, max 200.
@@ -221,6 +222,27 @@ pub struct GoalInput {
     pub time_s: Option<f64>,
 }
 
+/// The one goal of a single-goal plan.
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
+pub struct SingleGoalInput {
+    /// `time_s`, `distance_m` (sports with distance only), `energy_kcal` (active calories) or
+    /// `open`.
+    #[serde(rename = "type")]
+    pub kind: String,
+    /// Seconds, metres or kilocalories, more than 0. Leave it out for `open`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub value: Option<f64>,
+}
+
+/// The legs of a multisport plan.
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
+pub struct MultisportInput {
+    /// 2 to 10 legs in order, each `pool_swim`, `open_water_swim`, `cycle`, `indoor_cycle`,
+    /// `run` or `indoor_run`, a change of sport each time: `["open_water_swim", "cycle", "run"]`
+    /// for a triathlon, `["run", "cycle", "run"]` for a duathlon, `["cycle", "run"]` for a brick.
+    pub legs: Vec<String>,
+}
+
 /// A race-pace target: the Watch paces the whole distance against one finish time.
 #[derive(Debug, Serialize, Deserialize, JsonSchema)]
 pub struct PacerInput {
@@ -300,10 +322,16 @@ pub struct BlockInput {
 pub struct PlanInput {
     /// Short name shown on the Watch and in the app, e.g. `S27` (under 40 characters).
     pub name: String,
-    /// run, indoor_run, walk, hike, cycle, indoor_cycle, pool_swim, open_water_swim,
-    /// indoor_row, hiit, elliptical or strength. hiit, elliptical and strength take time or
-    /// open goals (the Watch measures no distance for them). For strength, one open step per
-    /// set with the exercise, reps and weight in its label, and a time step for the rest.
+    /// Any of the 83 sports of the Watch: run, indoor_run, walk, indoor_walk, hike,
+    /// wheelchair_walk, wheelchair_run, cycle, indoor_cycle, hand_cycle, pool_swim,
+    /// open_water_swim, indoor_row, row, paddle, cross_country_ski, downhill_ski, snowboard,
+    /// skate, hiit, elliptical, strength, functional_strength, core, yoga, pilates, stairs,
+    /// stair_stepper, jump_rope, dance, boxing, climbing, tennis, pickleball, soccer, golf, other
+    /// and more (the full list with what each takes: docs/sports.md), or `multisport` with
+    /// `multisport`. Distance goals only where the Watch measures distance (runs, walks, hikes,
+    /// wheelchair, rides, swims, outdoor row, paddle, skiing, snowboard, skating, field sports,
+    /// golf); the rest take time or open goals. For strength, one open step per set with the
+    /// exercise, reps and weight in its label, and a time step for the rest.
     pub sport: String,
     /// Pool length in metres (swims). A reminder for the athlete; the Watch keeps its own setting.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -330,6 +358,14 @@ pub struct PlanInput {
     /// for a race or a time trial. The Watch shows ahead or behind the even pace.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pacer: Option<PacerInput>,
+    /// Instead of steps: one goal for the whole workout, e.g. `{"type": "energy_kcal", "value":
+    /// 300}` or `{"type": "distance_m", "value": 5000}`. The only way to a calorie goal. App 1.1.4.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub single_goal: Option<SingleGoalInput>,
+    /// With `sport` `multisport`, instead of steps: the legs of a triathlon, duathlon or brick.
+    /// The Watch moves from leg to leg and records the transitions. App 1.1.4.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub multisport: Option<MultisportInput>,
 }
 
 /// Arguments of `push_plan`.
@@ -359,9 +395,28 @@ fn parse_since(s: &str) -> Result<DateTime<Utc>, Error> {
     )]))
 }
 
+/// The `sport` filter of list_workouts: an activity code (`run`, `other:57`) or a name
+/// (`yoga`, `swim`), whole or in part.
+/// The sports app 1.1.3 and older know.
+const OLD_SPORTS: [&str; 12] = [
+    "run",
+    "indoor_run",
+    "walk",
+    "hike",
+    "cycle",
+    "indoor_cycle",
+    "pool_swim",
+    "open_water_swim",
+    "indoor_row",
+    "hiit",
+    "elliptical",
+    "strength",
+];
+
 fn sport_matches(activity: &str, sport: &str) -> bool {
     let s = sport.trim().to_ascii_lowercase();
-    activity == s || activity.contains(&s)
+    let name = healthaccess_core::sports::activity_name(activity);
+    activity == s || activity.contains(&s) || name.contains(&s)
 }
 
 fn parse_date(s: &str, what: &str) -> Result<NaiveDate, Error> {
@@ -614,6 +669,7 @@ impl HealthAccessServer {
                     "short_id": e.short_id(),
                     "start": e.start,
                     "activity": e.activity,
+                    "activity_name": healthaccess_core::sports::activity_name(&e.activity),
                     "duration_s": e.duration_s.round(),
                     "distance_m": e.distance_m,
                     "avg_hr": e.avg_hr,
@@ -894,7 +950,7 @@ impl HealthAccessServer {
 
     #[tool(
         name = "push_plan",
-        description = "Validates a session (sport one of run, indoor_run, walk, hike, cycle, indoor_cycle, pool_swim, open_water_swim, indoor_row, hiit, elliptical, strength; labels under 40 characters, one alert per step: a heart-rate zone 1 to 5 or range in bpm on any sport, or on runs and rides a pace, power or cadence range or target (current or average for pace and power), power zones on rides; goals time_s, distance_m (a swim distance may carry its time, 100 m on 2:00) or open; or a pacer for a race on run or cycle) and writes it to plans/. Set scheduled_for to the day and time the athlete will do it: the app schedules it on the Watch for that time (one tap in the Import tab, or automatically when the athlete switched that on). Ask the athlete before you write one.",
+        description = "Validates a session (any of the Watch's 83 sports: runs, walks, hikes, wheelchair, rides, swims, rows, paddle, skiing, snowboard, strength, HIIT, yoga, pilates, dance, racket and field sports and more, see the sport field; labels under 40 characters, one alert per step: a heart-rate zone 1 to 5 or range in bpm on any sport, or on runs and rides a pace, power or cadence range or target (current or average for pace and power), power zones on rides; goals time_s, distance_m (a swim distance may carry its time, 100 m on 2:00) or open; or instead of steps a pacer for a race on run, wheelchair_run or cycle, a single_goal (a time, a distance, calories or open), or a multisport plan of swim, ride and run legs) and writes it to plans/. Set scheduled_for to the day and time the athlete will do it: the app schedules it on the Watch for that time (one tap in the Import tab, or automatically when the athlete switched that on). Ask the athlete before you write one.",
         annotations(
             title = "Push plan",
             read_only_hint = false,
@@ -920,7 +976,10 @@ impl HealthAccessServer {
                 || plan.sport == "strength"
                 || steps.iter().any(|s| s.goal.is_open());
             let has_pace = steps.iter().any(|s| s.pace_s_per_km.is_some());
-            let needs_114 = steps.iter().any(|s| s.needs_app_114());
+            let needs_114 = steps.iter().any(|s| s.needs_app_114())
+                || plan.single_goal.is_some()
+                || plan.multisport.is_some()
+                || !OLD_SPORTS.contains(&plan.sport.as_str());
             let mut next = String::from("the app shows the plan in its Import tab; the athlete taps Put on Watch, or the app schedules it by itself when automatic mode is on; either way it writes plans/<id>.status.json; poll get_plan_status");
             if needs_105 {
                 next.push_str(". This plan uses strength, an open step or a pacer: the Health Access app needs version 1.0.5 or later to read it, an older app lists it under Could not read");
@@ -928,7 +987,7 @@ impl HealthAccessServer {
                 next.push_str(". This plan has pace alerts: the Health Access app needs version 1.0.5 or later for them, an older app puts the steps on the Watch without the alerts");
             }
             if needs_114 {
-                next.push_str(". It uses a heart-rate range, a pace target, power, cadence, an average alert or a swim distance with its time: the app follows these from version 1.1.4; an older app puts the steps on the Watch without those alerts, alerts on the current pace, and treats a distance with a time as a plain distance");
+                next.push_str(". It uses something new in app 1.1.4 (a sport beyond the first twelve, a single goal, multisport, a heart-rate range, a pace target, power, cadence, an average alert or a swim distance with its time): an older app cannot put a new sport, a single goal or multisport on the Watch, puts the steps on the Watch without the new alerts, alerts on the current pace and treats a distance with a time as a plain distance");
             }
             Ok(json!({
                 "id": plan.id,

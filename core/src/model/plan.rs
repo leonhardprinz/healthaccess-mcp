@@ -11,45 +11,14 @@ use crate::{Error, Result};
 pub const SCHEMA_PLAN: &str = "healthaccess.plan.v1";
 /// Pre-rename tag of a plan file, accepted forever as an alias of [`SCHEMA_PLAN`].
 pub const SCHEMA_PLAN_LEGACY: &str = "tide.plan.v1";
-/// Sports a plan can have: each maps to a WorkoutKit custom-workout activity and location
-/// in the app (`PlanInstaller.activity(for:)`).
-pub const SPORTS: [&str; 12] = [
-    "run",
-    "indoor_run",
-    "walk",
-    "hike",
-    "cycle",
-    "indoor_cycle",
-    "pool_swim",
-    "open_water_swim",
-    "indoor_row",
-    "hiit",
-    "elliptical",
-    "strength",
-];
-/// Sports the Watch measures no distance for: their steps take time or open goals.
-pub const NO_DISTANCE_SPORTS: [&str; 3] = ["hiit", "elliptical", "strength"];
-/// Sports a plan can be a pacer for (WorkoutKit's PacerWorkout: one distance in one time).
-pub const PACER_SPORTS: [&str; 2] = ["run", "cycle"];
-/// Sports whose steps can carry a pace alert (WorkoutKit's speed range alert; checked with
-/// `CustomWorkout.supportsAlert` on the iOS 27.2 SDK: walk, hike and the swims say no).
-pub const PACE_SPORTS: [&str; 4] = ["run", "indoor_run", "cycle", "indoor_cycle"];
+// The sports a plan can have, what the Watch takes for each and the activity names live in
+// `docs/sports.json`, read by `crate::sports`.
+use crate::sports::{self, SportSpec, MULTISPORT};
 /// Fastest and slowest pace an alert may name, in seconds per km (120 km/h and 2 km/h).
 pub const PACE_LIMITS_S_PER_KM: (f64, f64) = (30.0, 1800.0);
 /// How the Watch measures pace or power for an alert (WorkoutKit's `WorkoutAlertMetric`):
 /// `current` is the live value, `average` the step's average so far.
 pub const ALERT_METRICS: [&str; 2] = ["current", "average"];
-/// Sports whose steps can carry a power alert, a range or a target (checked with
-/// `CustomWorkout.supportsAlert` on the iOS 27.3 SDK: the outdoor run and both rides).
-pub const POWER_SPORTS: [&str; 3] = ["run", "cycle", "indoor_cycle"];
-/// Sports whose steps can carry a power zone alert (the Watch's cycling power zones).
-pub const POWER_ZONE_SPORTS: [&str; 2] = ["cycle", "indoor_cycle"];
-/// Sports whose steps can carry a cadence alert: steps per minute on a run, pedal turns
-/// per minute on a ride (same check: the outdoor run and both rides).
-pub const CADENCE_SPORTS: [&str; 3] = ["run", "cycle", "indoor_cycle"];
-/// Sports whose distance goal can carry a time as well: WorkoutKit's pool swim
-/// distance-with-time goal (iOS 18), for sets like 100 m on 2:00.
-pub const DISTANCE_WITH_TIME_SPORTS: [&str; 2] = ["pool_swim", "open_water_swim"];
 /// Lowest and highest heart rate an alert may name, beats per minute.
 pub const HR_LIMITS_BPM: (f64, f64) = (30.0, 250.0);
 /// Lowest and highest power an alert may name, watts.
@@ -58,6 +27,12 @@ pub const POWER_LIMITS_W: (f64, f64) = (1.0, 3000.0);
 pub const CADENCE_LIMITS_PER_MIN: (f64, f64) = (1.0, 300.0);
 /// Highest power zone a plan may name (the Watch has 6 by default; the athlete can change it).
 pub const MAX_POWER_ZONE: u8 = 10;
+/// Highest calorie goal of a one-goal plan, kilocalories.
+pub const MAX_GOAL_KCAL: f64 = 10_000.0;
+/// Most legs of a multisport plan.
+pub const MAX_LEGS: usize = 10;
+/// Goal types of a one-goal plan.
+pub const SINGLE_GOAL_TYPES: [&str; 4] = ["time_s", "distance_m", "energy_kcal", "open"];
 /// Maximum label length shown on the Watch.
 pub const MAX_LABEL_CHARS: usize = 40;
 /// Maximum plan name length (same Watch constraint).
@@ -72,8 +47,8 @@ pub struct Plan {
     #[serde(default)]
     pub id: String,
     pub name: String,
-    /// One of [`SPORTS`]: `run | indoor_run | walk | hike | cycle | indoor_cycle | pool_swim |
-    /// open_water_swim | indoor_row | hiit | elliptical | strength`.
+    /// A sport of `docs/sports.json` (`run`, `pool_swim`, `yoga`, `cross_country_ski` …), or
+    /// `multisport` with [`Plan::multisport`].
     pub sport: String,
     #[serde(default)]
     pub pool_length_m: Option<f64>,
@@ -96,6 +71,32 @@ pub struct Plan {
     /// time (WorkoutKit's pacer workout). Run and cycle only; a pacer plan has no blocks.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pacer: Option<Pacer>,
+    /// One goal for the whole workout instead of steps: a time, a distance, calories or open
+    /// (WorkoutKit's single-goal workout, the only kind that takes a calorie goal).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub single_goal: Option<SingleGoal>,
+    /// Swims, rides and runs one after the other, for a triathlon, a duathlon or a brick
+    /// (WorkoutKit's swim-bike-run workout). `sport` is `multisport`; no steps.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub multisport: Option<Multisport>,
+}
+
+/// The one goal of a single-goal plan.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct SingleGoal {
+    /// `time_s`, `distance_m`, `energy_kcal` or `open`.
+    #[serde(rename = "type")]
+    pub kind: String,
+    /// Seconds, metres or kilocalories; none for `open`.
+    #[serde(default)]
+    pub value: f64,
+}
+
+/// The legs of a multisport plan, in order.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct Multisport {
+    /// `pool_swim`, `open_water_swim`, `cycle`, `indoor_cycle`, `run` or `indoor_run`.
+    pub legs: Vec<String>,
 }
 
 /// One distance in one time, paced evenly by the Watch.
@@ -507,6 +508,102 @@ fn check_step(prefix: &str, step: &PlanStep, problems: &mut Vec<String>) {
     }
 }
 
+/// The checks that depend on the sport: distance goals, the alerts the Watch takes for it.
+fn check_step_for_sport(at: &str, s: &PlanStep, spec: &SportSpec, problems: &mut Vec<String>) {
+    let sport = spec.sport.as_str();
+    if !spec.distance && s.goal.kind == "distance_m" {
+        problems.push(format!(
+            "{at}: the Watch measures no distance for {sport} in a custom workout; use time_s or open (sports with distance: {})",
+            sports::names_where(|x| x.distance)
+        ));
+    }
+    type Rule = (bool, &'static str, fn(&SportSpec) -> bool);
+    let rules: [Rule; 5] = [
+        (
+            s.pace_s_per_km.is_some() || s.pace_target_s_per_km.is_some(),
+            "pace alerts",
+            |x| x.pace,
+        ),
+        (
+            s.power_w.is_some() || s.power_target_w.is_some(),
+            "power alerts",
+            |x| x.power,
+        ),
+        (s.power_zone.is_some(), "power zone alerts", |x| {
+            x.power_zone
+        }),
+        (
+            s.cadence.is_some() || s.cadence_target.is_some(),
+            "cadence alerts",
+            |x| x.cadence,
+        ),
+        (s.goal.time_s.is_some(), "a distance with a time", |x| {
+            x.send_off
+        }),
+    ];
+    for (set, what, has) in rules {
+        if set && !has(spec) {
+            problems.push(format!(
+                "{at}: the Watch has {what} for {} only, not {sport}; use zone or hr_bpm",
+                sports::names_where(has)
+            ));
+        }
+    }
+    if spec.pace_average_only {
+        if s.pace_target_s_per_km.is_some() {
+            problems.push(format!(
+                "{at}: the Watch has an average pace range only on {sport}, not a pace target"
+            ));
+        }
+        if s.pace_s_per_km.is_some() && s.alert_metric.as_deref() == Some("current") {
+            problems.push(format!(
+                "{at}: on {sport} the Watch alerts on the average pace only; leave alert_metric out or set average"
+            ));
+        }
+    }
+}
+
+fn check_multisport(sport: &str, m: &Multisport, has_steps: bool, problems: &mut Vec<String>) {
+    if sport != MULTISPORT {
+        problems.push(format!(
+            "a plan with multisport legs has sport multisport, got {sport:?}"
+        ));
+    }
+    if has_steps {
+        problems.push(
+            "a multisport plan has no warmup, blocks or cooldown: the Watch moves from leg to leg"
+                .to_string(),
+        );
+    }
+    let legs = sports::multisport_legs();
+    if !(2..=MAX_LEGS).contains(&m.legs.len()) {
+        problems.push(format!(
+            "multisport.legs needs 2 to {MAX_LEGS} legs, got {}",
+            m.legs.len()
+        ));
+    }
+    for leg in &m.legs {
+        if !legs.contains(leg) {
+            problems.push(format!(
+                "multisport.legs: {leg:?} is not a leg the Watch takes ({})",
+                legs.join(", ")
+            ));
+        }
+    }
+    for pair in m.legs.windows(2) {
+        let kind = |l: &str| {
+            l.trim_start_matches("indoor_")
+                .replace("open_water_", "pool_")
+        };
+        if kind(&pair[0]) == kind(&pair[1]) {
+            problems.push(format!(
+                "multisport.legs: {} then {} is one leg; the Watch needs a change of sport",
+                pair[0], pair[1]
+            ));
+        }
+    }
+}
+
 fn check_range(
     prefix: &str,
     name: &str,
@@ -542,6 +639,45 @@ fn check_value(
 }
 
 impl Plan {
+    fn check_single_goal(
+        &self,
+        goal: &SingleGoal,
+        spec: Option<&SportSpec>,
+        has_steps: bool,
+        problems: &mut Vec<String>,
+    ) {
+        if has_steps {
+            problems.push(
+                "a single_goal plan has no warmup, blocks or cooldown: the Watch runs one goal"
+                    .to_string(),
+            );
+        }
+        if !SINGLE_GOAL_TYPES.contains(&goal.kind.as_str()) {
+            problems.push(format!(
+                "single_goal.type must be time_s, distance_m, energy_kcal or open, got {:?}",
+                goal.kind
+            ));
+            return;
+        }
+        if goal.kind == "distance_m" && spec.is_some_and(|s| !s.distance) {
+            problems.push(format!(
+                "single_goal: the Watch measures no distance for {}; use time_s, energy_kcal or open",
+                self.sport
+            ));
+        }
+        let max = match goal.kind.as_str() {
+            "time_s" => MAX_GOAL_TIME_S,
+            "distance_m" => MAX_GOAL_DISTANCE_M,
+            "energy_kcal" => MAX_GOAL_KCAL,
+            _ => return,
+        };
+        if !(goal.value.is_finite() && goal.value > 0.0 && goal.value <= max) {
+            problems.push(format!(
+                "single_goal.value must be more than 0 and at most {max}"
+            ));
+        }
+    }
+
     /// Every step with its place in the plan (`warmup`, `blocks[0].steps[1]`, `cooldown`).
     pub fn all_steps(&self) -> Vec<(String, &PlanStep)> {
         let mut steps: Vec<(String, &PlanStep)> = Vec::new();
@@ -568,54 +704,21 @@ impl Plan {
         } else if name_len > MAX_NAME_CHARS {
             problems.push(format!("name is {name_len} chars, max {MAX_NAME_CHARS}"));
         }
-        if !SPORTS.contains(&self.sport.as_str()) {
+        let spec = sports::spec(&self.sport);
+        if spec.is_none() && self.sport != MULTISPORT {
             problems.push(format!(
-                "sport must be one of {}, got {:?}",
-                SPORTS.join(", "),
+                "sport must be one of the sports in docs/sports.json ({} …) or multisport, got {:?}",
+                sports::names_where(|s| s.distance)
+                    .split(", ")
+                    .take(8)
+                    .collect::<Vec<_>>()
+                    .join(", "),
                 self.sport
             ));
         }
-        for (at, s) in self.all_steps() {
-            if NO_DISTANCE_SPORTS.contains(&self.sport.as_str()) && s.goal.kind == "distance_m" {
-                problems.push(format!(
-                    "{at}: the Watch measures no distance for {}; use time_s or open",
-                    self.sport
-                ));
-            }
-            let sport = self.sport.as_str();
-            for (set, what, sports) in [
-                (
-                    s.pace_s_per_km.is_some() || s.pace_target_s_per_km.is_some(),
-                    "pace alerts",
-                    &PACE_SPORTS[..],
-                ),
-                (
-                    s.power_w.is_some() || s.power_target_w.is_some(),
-                    "power alerts",
-                    &POWER_SPORTS[..],
-                ),
-                (
-                    s.power_zone.is_some(),
-                    "power zone alerts",
-                    &POWER_ZONE_SPORTS[..],
-                ),
-                (
-                    s.cadence.is_some() || s.cadence_target.is_some(),
-                    "cadence alerts",
-                    &CADENCE_SPORTS[..],
-                ),
-                (
-                    s.goal.time_s.is_some(),
-                    "a distance with a time",
-                    &DISTANCE_WITH_TIME_SPORTS[..],
-                ),
-            ] {
-                if set && !sports.contains(&sport) {
-                    problems.push(format!(
-                        "{at}: the Watch has {what} for {} only, not {sport}; use zone or hr_bpm",
-                        sports.join(", ")
-                    ));
-                }
+        if let Some(spec) = spec {
+            for (at, s) in self.all_steps() {
+                check_step_for_sport(&at, s, spec, &mut problems);
             }
         }
         if let Some(p) = self.pool_length_m {
@@ -638,11 +741,33 @@ impl Plan {
         if let Some(c) = &self.cooldown {
             check_step("cooldown", c, &mut problems);
         }
+        let kinds = [
+            self.pacer.is_some(),
+            self.single_goal.is_some(),
+            self.multisport.is_some(),
+        ];
+        if kinds.iter().filter(|k| **k).count() > 1 {
+            problems.push(
+                "a plan is one kind: steps, a pacer, a single_goal or a multisport".to_string(),
+            );
+        }
+        let has_steps = !self.blocks.is_empty() || self.warmup.is_some() || self.cooldown.is_some();
+        if let Some(goal) = &self.single_goal {
+            self.check_single_goal(goal, spec, has_steps, &mut problems);
+        }
+        if let Some(m) = &self.multisport {
+            check_multisport(&self.sport, m, has_steps, &mut problems);
+        } else if self.sport == MULTISPORT {
+            problems.push(
+                "a multisport plan needs multisport.legs, e.g. [\"open_water_swim\", \"cycle\", \"run\"]"
+                    .to_string(),
+            );
+        }
         if let Some(pacer) = &self.pacer {
-            if !PACER_SPORTS.contains(&self.sport.as_str()) {
+            if !spec.is_some_and(|s| s.pacer) {
                 problems.push(format!(
                     "pacer works for {} only, got {:?}",
-                    PACER_SPORTS.join(" and "),
+                    sports::names_where(|s| s.pacer),
                     self.sport
                 ));
             }
@@ -666,8 +791,12 @@ impl Plan {
                     "pacer.time_s must be more than 0 and at most {MAX_GOAL_TIME_S}"
                 ));
             }
-        } else if self.blocks.is_empty() {
-            problems.push("blocks must contain at least one block (or a pacer)".to_string());
+        } else if self.blocks.is_empty() && self.single_goal.is_none() && self.multisport.is_none()
+        {
+            problems.push(
+                "blocks must contain at least one block (or a pacer, a single_goal or a multisport)"
+                    .to_string(),
+            );
         }
         for (bi, block) in self.blocks.iter().enumerate() {
             if !(1..=99).contains(&block.repeat) {
@@ -731,6 +860,9 @@ impl Plan {
         if let Some(p) = &self.pacer {
             return p.distance_m;
         }
+        if let Some(g) = &self.single_goal {
+            return if g.kind == "distance_m" { g.value } else { 0.0 };
+        }
         let step_d = |s: &PlanStep| if s.goal.is_time() { 0.0 } else { s.goal.value };
         let mut d = self.warmup.as_ref().map(step_d).unwrap_or(0.0);
         d += self.cooldown.as_ref().map(step_d).unwrap_or(0.0);
@@ -745,6 +877,9 @@ impl Plan {
     pub fn planned_time_s(&self) -> f64 {
         if let Some(p) = &self.pacer {
             return p.time_s;
+        }
+        if let Some(g) = &self.single_goal {
+            return if g.kind == "time_s" { g.value } else { 0.0 };
         }
         let step_t = |s: &PlanStep| {
             if s.goal.is_time() {
@@ -904,6 +1039,14 @@ mod tests {
 mod sport_tests {
     use super::*;
 
+    fn sports_where(has: fn(&SportSpec) -> bool) -> Vec<&'static str> {
+        sports::all()
+            .iter()
+            .filter(|s| has(s))
+            .map(|s| s.sport.as_str())
+            .collect()
+    }
+
     fn plan(sport: &str, kind: &str) -> Plan {
         serde_json::from_value(serde_json::json!({
             "name": "T1", "sport": sport,
@@ -914,14 +1057,14 @@ mod sport_tests {
 
     #[test]
     fn every_listed_sport_validates_with_time_goals() {
-        for sport in SPORTS {
+        for sport in sports_where(|_| true) {
             assert!(plan(sport, "time_s").validate().is_ok(), "{sport}");
         }
     }
 
     #[test]
     fn no_distance_sports_reject_distance_goals() {
-        for sport in NO_DISTANCE_SPORTS {
+        for sport in sports_where(|s| !s.distance) {
             let err = plan(sport, "distance_m").validate().unwrap_err();
             assert!(
                 err.to_string().contains("measures no distance"),
@@ -965,7 +1108,7 @@ mod sport_tests {
 
     #[test]
     fn pace_alerts_are_a_range_on_run_and_cycle_steps_only() {
-        for sport in PACE_SPORTS {
+        for sport in sports_where(|s| s.pace && !s.pace_average_only) {
             paced(sport, serde_json::json!([290, 310]), None)
                 .validate()
                 .unwrap();
@@ -1088,48 +1231,48 @@ mod sport_tests {
             (
                 "hr_bpm",
                 serde_json::json!([145, 130]),
-                &SPORTS[..],
+                sports_where(|_| true),
                 " HR 130-145",
             ),
             (
                 "pace_target_s_per_km",
                 serde_json::json!(300),
-                &PACE_SPORTS[..],
+                sports_where(|s| s.pace && !s.pace_average_only),
                 " @5:00/km",
             ),
             (
                 "power_w",
                 serde_json::json!([240, 200]),
-                &POWER_SPORTS[..],
+                sports_where(|s| s.power),
                 " 200-240 W",
             ),
             (
                 "power_target_w",
                 serde_json::json!(220),
-                &POWER_SPORTS[..],
+                sports_where(|s| s.power),
                 " 220 W",
             ),
             (
                 "power_zone",
                 serde_json::json!(3),
-                &POWER_ZONE_SPORTS[..],
+                sports_where(|s| s.power_zone),
                 " PZ3",
             ),
             (
                 "cadence",
                 serde_json::json!([180, 170]),
-                &CADENCE_SPORTS[..],
+                sports_where(|s| s.cadence),
                 " 170-180/min",
             ),
             (
                 "cadence_target",
                 serde_json::json!(175),
-                &CADENCE_SPORTS[..],
+                sports_where(|s| s.cadence),
                 " 175/min",
             ),
         ];
         for (field, value, sports, piece) in cases {
-            for sport in SPORTS {
+            for sport in sports_where(|_| true) {
                 let mut step = serde_json::json!({"goal": ten.clone()});
                 step[field] = value.clone();
                 let err = problems(sport, step.clone());
@@ -1151,7 +1294,7 @@ mod sport_tests {
                     );
                 } else {
                     assert!(err.contains("the Watch has"), "{field} on {sport}: {err}");
-                    assert!(err.contains(&format!("not {sport}")), "{err}");
+                    assert!(err.contains(sport), "{err}");
                 }
             }
         }
@@ -1274,7 +1417,7 @@ mod sport_tests {
     #[test]
     fn a_swim_distance_can_carry_its_time() {
         let step = serde_json::json!({"goal": {"type": "distance_m", "value": 100, "time_s": 120}, "zone": 2});
-        for sport in DISTANCE_WITH_TIME_SPORTS {
+        for sport in sports_where(|s| s.send_off) {
             let p = one_step(sport, step.clone());
             p.validate().unwrap();
             let st = &p.blocks[0].steps[0];
@@ -1315,6 +1458,196 @@ mod sport_tests {
             .is_none());
     }
 
+    fn whole(v: serde_json::Value) -> std::result::Result<Plan, String> {
+        let p: Plan = serde_json::from_value(v).unwrap();
+        match p.validate() {
+            Ok(()) => Ok(p),
+            Err(e) => Err(e.to_string()),
+        }
+    }
+
+    #[test]
+    fn every_sport_of_the_watch_and_its_distance() {
+        // the row the Watch counts outdoors only, and the new ones
+        let dist = |sport: &str| {
+            whole(serde_json::json!({"name": "x", "sport": sport,
+                "blocks": [{"repeat": 1, "steps": [{"goal": {"type": "distance_m", "value": 2000}}]}]}))
+        };
+        assert!(dist("indoor_row")
+            .unwrap_err()
+            .contains("measures no distance for indoor_row"));
+        for sport in [
+            "row",
+            "paddle",
+            "cross_country_ski",
+            "downhill_ski",
+            "snowboard",
+            "indoor_walk",
+            "wheelchair_walk",
+            "golf",
+        ] {
+            dist(sport).unwrap_or_else(|e| panic!("{sport}: {e}"));
+        }
+        for sport in [
+            "yoga",
+            "pilates",
+            "tennis",
+            "functional_strength",
+            "core",
+            "jump_rope",
+            "other",
+        ] {
+            assert!(
+                dist(sport).unwrap_err().contains("measures no distance"),
+                "{sport}"
+            );
+        }
+        let err = whole(serde_json::json!({"name": "x", "sport": "curling_on_mars",
+            "blocks": [{"repeat": 1, "steps": [{"goal": {"type": "time_s", "value": 60}}]}]}))
+        .unwrap_err();
+        assert!(
+            err.contains("sport must be one of the sports in docs/sports.json"),
+            "{err}"
+        );
+    }
+
+    #[test]
+    fn a_wheelchair_run_alerts_on_the_average_pace_only() {
+        let step = |extra: serde_json::Value| {
+            let mut st = serde_json::json!({"goal": {"type": "distance_m", "value": 1000}});
+            for (k, v) in extra.as_object().unwrap() {
+                st[k] = v.clone();
+            }
+            whole(serde_json::json!({"name": "x", "sport": "wheelchair_run",
+                "blocks": [{"repeat": 1, "steps": [st]}]}))
+        };
+        step(serde_json::json!({"pace_s_per_km": [240, 260]})).unwrap();
+        step(serde_json::json!({"pace_s_per_km": [240, 260], "alert_metric": "average"})).unwrap();
+        let err = step(serde_json::json!({"pace_s_per_km": [240, 260], "alert_metric": "current"}))
+            .unwrap_err();
+        assert!(err.contains("average pace only"), "{err}");
+        let err = step(serde_json::json!({"pace_target_s_per_km": 250})).unwrap_err();
+        assert!(err.contains("not a pace target"), "{err}");
+        // and it can be a pacer
+        whole(serde_json::json!({"name": "x", "sport": "wheelchair_run",
+            "pacer": {"distance_m": 5000, "time_s": 1500}}))
+        .unwrap();
+    }
+
+    #[test]
+    fn a_single_goal_plan_has_one_goal_and_calories_work() {
+        let one = |sport: &str, goal: serde_json::Value| {
+            whole(serde_json::json!({"name": "x", "sport": sport, "single_goal": goal}))
+        };
+        let p = one(
+            "yoga",
+            serde_json::json!({"type": "energy_kcal", "value": 300}),
+        )
+        .unwrap();
+        assert_eq!(p.planned_distance_m(), 0.0);
+        let p = one(
+            "run",
+            serde_json::json!({"type": "distance_m", "value": 5000}),
+        )
+        .unwrap();
+        assert_eq!(p.planned_distance_m(), 5000.0);
+        let p = one(
+            "cycle",
+            serde_json::json!({"type": "time_s", "value": 2700}),
+        )
+        .unwrap();
+        assert_eq!(p.planned_time_s(), 2700.0);
+        one("tennis", serde_json::json!({"type": "open"})).unwrap();
+        let back = serde_json::to_value(&p).unwrap();
+        assert_eq!(back["single_goal"]["type"], "time_s");
+        assert!(back.get("multisport").is_none());
+        for (sport, goal, says) in [
+            (
+                "yoga",
+                serde_json::json!({"type": "distance_m", "value": 1000}),
+                "measures no distance for yoga",
+            ),
+            (
+                "run",
+                serde_json::json!({"type": "steps", "value": 1000}),
+                "single_goal.type must be",
+            ),
+            (
+                "run",
+                serde_json::json!({"type": "energy_kcal", "value": 0}),
+                "single_goal.value must be more than 0",
+            ),
+            (
+                "run",
+                serde_json::json!({"type": "energy_kcal", "value": 20000}),
+                "at most 10000",
+            ),
+        ] {
+            let err = one(sport, goal).unwrap_err();
+            assert!(err.contains(says), "{says}: {err}");
+        }
+        let err = whole(serde_json::json!({"name": "x", "sport": "run",
+            "single_goal": {"type": "time_s", "value": 600},
+            "blocks": [{"repeat": 1, "steps": [{"goal": {"type": "time_s", "value": 60}}]}]}))
+        .unwrap_err();
+        assert!(
+            err.contains("a single_goal plan has no warmup, blocks or cooldown"),
+            "{err}"
+        );
+        let err = whole(serde_json::json!({"name": "x", "sport": "run",
+            "single_goal": {"type": "time_s", "value": 600},
+            "pacer": {"distance_m": 5000, "time_s": 1500}}))
+        .unwrap_err();
+        assert!(err.contains("a plan is one kind"), "{err}");
+    }
+
+    #[test]
+    fn a_multisport_plan_chains_swims_rides_and_runs() {
+        let multi = |sport: &str, legs: serde_json::Value| {
+            whole(serde_json::json!({"name": "x", "sport": sport, "multisport": {"legs": legs}}))
+        };
+        multi(
+            "multisport",
+            serde_json::json!(["open_water_swim", "cycle", "run"]),
+        )
+        .unwrap();
+        multi("multisport", serde_json::json!(["run", "cycle", "run"])).unwrap();
+        multi(
+            "multisport",
+            serde_json::json!(["indoor_cycle", "indoor_run"]),
+        )
+        .unwrap();
+        for (sport, legs, says) in [
+            (
+                "run",
+                serde_json::json!(["cycle", "run"]),
+                "has sport multisport",
+            ),
+            (
+                "multisport",
+                serde_json::json!(["run"]),
+                "needs 2 to 10 legs",
+            ),
+            (
+                "multisport",
+                serde_json::json!(["cycle", "row"]),
+                "\"row\" is not a leg",
+            ),
+            (
+                "multisport",
+                serde_json::json!(["cycle", "indoor_cycle", "run"]),
+                "cycle then indoor_cycle is one leg",
+            ),
+        ] {
+            let err = multi(sport, legs).unwrap_err();
+            assert!(err.contains(says), "{says}: {err}");
+        }
+        let err = whole(serde_json::json!({"name": "x", "sport": "multisport",
+            "blocks": [{"repeat": 1, "steps": [{"goal": {"type": "time_s", "value": 60}}]}]}))
+        .unwrap_err();
+        assert!(err.contains("needs multisport.legs"), "{err}");
+    }
+
     fn pacer(sport: &str) -> Plan {
         serde_json::from_value(serde_json::json!({
             "name": "10K race", "sport": sport,
@@ -1331,7 +1664,10 @@ mod sport_tests {
         assert_eq!(p.planned_time_s(), 3000.0);
         assert!(pacer("cycle").validate().is_ok());
         let swim = pacer("pool_swim").validate().unwrap_err().to_string();
-        assert!(swim.contains("pacer works for run and cycle"), "{swim}");
+        assert!(
+            swim.contains("pacer works for run, wheelchair_run, cycle only"),
+            "{swim}"
+        );
         let mut mixed = pacer("run");
         mixed.blocks = plan("run", "time_s").blocks;
         assert!(mixed

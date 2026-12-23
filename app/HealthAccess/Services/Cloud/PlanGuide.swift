@@ -78,8 +78,8 @@ enum PlanGuide {
         Rules the app checks:
 
         - `schema`, `id`, `name` (at most 40 characters), `sport` and `blocks` are required.
-        - `sport` is one of `run`, `indoor_run`, `walk`, `hike`, `cycle`, `indoor_cycle`, `pool_swim`, `open_water_swim`, `indoor_row`, `hiit`, `elliptical`, `strength`.
-        - `goal.type` is `distance_m`, `time_s` or `open` (no `value`; the step lasts until the athlete taps the Watch). `hiit`, `elliptical` and `strength` take no distance goals.
+        - `sport` is one of the Watch's sports: \(Sports.all.map(\.sport).joined(separator: ", ")), or `multisport`.
+        - `goal.type` is `distance_m`, `time_s` or `open` (no `value`; the step lasts until the athlete taps the Watch). Distance goals only on \(Sports.names { $0.distance }); the rest take time and open goals.
         - `kind` is `work` or `recovery`. `zone` is 1 to 5, the Watch's own heart-rate zones. Labels have at most 40 characters.
         - At most 50 blocks, and 50 steps in a block. `warmup`, `cooldown`, `notes`, `scheduled_for` and `pool_length_m` may be `null` or left out.
         - A step has one alert. Instead of `zone`, any sport may use `"hr_bpm": [low, high]`, for example `[130, 145]`.
@@ -88,7 +88,9 @@ enum PlanGuide {
           Next to a pace or power alert, `"alert_metric": "average"` alerts on the step's average instead of the current value (steadier with GPS), or `"current"`. Left out, the athlete's setting in the app decides for pace; power watches the current value.
         - On a swim, a distance goal may carry its time: `{"type": "distance_m", "value": 100, "time_s": 120}` is 100 m on 2:00.
         - A strength set is one `open` work step with the exercise, reps and weight in its label ("Squat 5 x 60 kg"), then a timed recovery.
-        - For a race, a run or a ride may be `"pacer": {"distance_m": 10000, "time_s": 3000}` with `"blocks": []` and no `warmup` or `cooldown`.
+        - For a race, a run, wheelchair run or ride may be `"pacer": {"distance_m": 10000, "time_s": 3000}` with `"blocks": []` and no `warmup` or `cooldown`.
+        - For one goal for the whole workout (the only way to a calorie goal), any sport may be `"single_goal": {"type": "energy_kcal", "value": 300}` (or `time_s`, `distance_m`, `open`) with `"blocks": []`.
+        - For a triathlon, duathlon or brick, `"sport": "multisport"` with `"multisport": {"legs": ["open_water_swim", "cycle", "run"]}` and `"blocks": []`; legs are \(Sports.multisportLegs.joined(separator: ", ")), a change of sport each time.
         - `id` is the file name without `.json`: letters, digits, hyphens. Give every plan a new one.
 
         More: https://healthaccessmcp.com/ref/schema.md

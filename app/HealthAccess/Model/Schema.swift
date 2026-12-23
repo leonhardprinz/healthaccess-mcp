@@ -11,6 +11,8 @@ struct WorkoutDoc: Codable, Sendable {
     var healthaccessVersion: String
     var id: String
     var activity: String
+    /// A readable name for `activity`: the code itself, or the sport's name for `other:<n>` (`yoga`). From 1.1.4.
+    var activityName: String? = nil
     var source: String
     var start: Date
     var end: Date
@@ -67,6 +69,7 @@ struct WorkoutDoc: Codable, Sendable {
         case routeSummary = "route_summary"
         case metadataTyped = "metadata_typed"
         case workoutPlanId = "workout_plan_id"
+        case activityName = "activity_name"
     }
 
     func encode(to encoder: Encoder) throws {
@@ -75,6 +78,7 @@ struct WorkoutDoc: Codable, Sendable {
         try c.encode(healthaccessVersion, forKey: .healthaccessVersion)
         try c.encode(id, forKey: .id)
         try c.encode(activity, forKey: .activity)
+        try c.encodeIfPresent(activityName, forKey: .activityName)
         try c.encode(source, forKey: .source)
         try c.encode(start, forKey: .start)
         try c.encode(end, forKey: .end)
@@ -352,6 +356,7 @@ extension WorkoutDoc {
             ?? c.decodeIfPresent(String.self, forKey: .legacyVersion) ?? ""
         id = try c.decode(String.self, forKey: .id)
         activity = try c.decode(String.self, forKey: .activity)
+        activityName = try c.decodeIfPresent(String.self, forKey: .activityName)
         source = try c.decode(String.self, forKey: .source)
         start = try c.decode(Date.self, forKey: .start)
         end = try c.decode(Date.self, forKey: .end)
@@ -659,11 +664,16 @@ struct PlanDoc: Codable, Sendable, Hashable {
     var createdBy: String?
     var createdAt: Date?
     var scheduledFor: Date?
-    /// A race-pace target instead of steps (run and cycle): one distance in one time.
+    /// A race-pace target instead of steps (run, wheelchair run and cycle): one distance in one time.
     var pacer: PlanPacer?
+    /// One goal for the whole workout instead of steps: a time, a distance, calories or open (1.1.4).
+    var singleGoal: PlanSingleGoal?
+    /// Swim, ride and run legs instead of steps, with `sport` `multisport` (1.1.4).
+    var multisport: PlanMultisport?
 
     enum CodingKeys: String, CodingKey {
-        case schema, id, name, sport, warmup, blocks, cooldown, notes, pacer
+        case schema, id, name, sport, warmup, blocks, cooldown, notes, pacer, multisport
+        case singleGoal = "single_goal"
         case poolLengthM = "pool_length_m"
         case createdBy = "created_by"
         case createdAt = "created_at"
@@ -838,6 +848,28 @@ struct PlanGoal: Codable, Sendable, Hashable {
         value = try c.decodeIfPresent(Double.self, forKey: .value) ?? 0
         timeS = try c.decodeIfPresent(Double.self, forKey: .timeS)
     }
+}
+
+/// The one goal of a single-goal plan: `time_s`, `distance_m`, `energy_kcal` or `open`.
+struct PlanSingleGoal: Codable, Sendable, Hashable {
+    var type: String
+    var value: Double
+
+    init(type: String, value: Double) {
+        self.type = type
+        self.value = value
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        type = try c.decode(String.self, forKey: .type)
+        value = try c.decodeIfPresent(Double.self, forKey: .value) ?? 0
+    }
+}
+
+/// The legs of a multisport plan, in order.
+struct PlanMultisport: Codable, Sendable, Hashable {
+    var legs: [String]
 }
 
 struct PlanPacer: Codable, Sendable, Hashable {

@@ -31,7 +31,7 @@ struct PlanLookup: Sendable {
                 .min { gap($0) < gap($1) }
         }
         let candidates = plans.compactMap { plan -> (InstalledPlan, TimeInterval)? in
-            guard plan.active, PlanInstaller.exportActivity(for: plan.sport) == activity, let at = plan.scheduledFor else { return nil }
+            guard plan.active, PlanInstaller.activityFits(activity, sport: plan.sport), let at = plan.scheduledFor else { return nil }
             let distance = abs(at.timeIntervalSince(start))
             return distance <= 2 * 3600 ? (plan, distance) : nil
         }
@@ -42,7 +42,7 @@ struct PlanLookup: Sendable {
     static func fits(activity: String, sport: String) -> Bool {
         let swims: Set<String> = ["pool_swim", "open_water_swim"]
         if swims.contains(sport) { return swims.contains(activity) }
-        return PlanInstaller.exportActivity(for: sport) == activity
+        return PlanInstaller.activityFits(activity, sport: sport)
     }
 
     /// Whether the steps the Watch recorded are the steps of this plan: every recorded step is one the plan has (block,
@@ -154,6 +154,7 @@ struct WorkoutExporter: Sendable {
             healthaccessVersion: healthaccessVersion,
             id: workout.uuid.uuidString,
             activity: code,
+            activityName: Sports.activityName(code),
             source: workout.sourceRevision.source.name,
             start: workout.startDate,
             end: end,
@@ -396,11 +397,10 @@ struct WorkoutExporter: Sendable {
     /// Per-sample series inside the workout window for the types that have samples, plus the sport's distance type.
     func series(of workout: HKWorkout, activity: String) async -> [String: SeriesDoc] {
         var out: [String: SeriesDoc] = [:]
-        var wanted: [(key: String, type: HKQuantityType)] = Self.seriesTypes.map { ($0.key, HKQuantityType($0.identifier)) }
-        if #available(iOS 18.0, *), activity == "indoor_row" || activity == "other:\(HKWorkoutActivityType.rowing.rawValue)" {
-            wanted.append(("rowing_speed", HKQuantityType(.rowingSpeed)))
-        }
-        for type in ActivityMapping.distanceTypes(for: workout.workoutActivityType) {
+        let wanted: [(key: String, type: HKQuantityType)] = Self.seriesTypes.map { ($0.key, HKQuantityType($0.identifier)) }
+            + ActivityMapping.sportSeries(for: workout.workoutActivityType)
+        let summed = ActivityMapping.distanceTypes(for: workout.workoutActivityType) + ActivityMapping.countTypes(for: workout.workoutActivityType)
+        for type in summed {
             // Distance adds up: only the workout's own samples, summed rather than thinned out.
             guard let spec = HealthTypes.quantity.first(where: { $0.identifier == type.identifier }),
                   let export = HealthUnits.export(for: spec),

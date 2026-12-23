@@ -2,25 +2,38 @@
 
 Versions are one number for everything: the app's `MARKETING_VERSION`, the Rust crates and the npm packages (`scripts/bump-version.sh`). The app's build number counts up on its own. Dates are Europe/Ljubljana.
 
-## Unreleased (next: 1.1.4, app and server): every Watch alert and goal, and average-pace alerts
+## Unreleased (next: 1.1.4, app and server): every sport, every Watch alert and goal, and average-pace alerts
 
-Asked for by a runner on 23 Dec 2026: alerts on the current GPS pace tapped all the time on long repeats. Plans could use 2 of WorkoutKit's 9 alerts; now they use all of them.
+Asked for by a runner on 23 Dec 2026: alerts on the current GPS pace tapped all the time on long repeats. Plans could use 2 of WorkoutKit's 9 alerts and 12 of the Watch's sports; now they use all of them.
 
 ### New
+- **Every sport of the Watch in plans: 83 instead of 12.** Indoor walk, wheelchair walk and run, hand cycling, outdoor rowing, paddling, surfing, cross-country and downhill skiing, snowboarding, skating, functional strength, core, yoga, pilates, barre, stairs, jump rope, dance, boxing, martial arts, climbing, racket sports, ball and field sports, golf and more. Each takes what the Watch takes for it: distance goals where it measures distance, heart-rate alerts everywhere, pace on runs and rides (a wheelchair run on the average pace), power and cadence on outdoor runs and rides.
+- **One-goal workouts, and calorie goals.** A plan can be one goal for the whole workout: a time, a distance, active calories or open ("burn 300 kcal on the bike", "run 5 km"). This is WorkoutKit's single-goal workout, and the only way the Watch takes a calorie goal.
+- **Multisport: triathlon, duathlon, brick.** A plan with swim, ride and run legs, 2 to 10 of them; the Watch moves from leg to leg and records the transitions.
+- **More of each workout in the export.** Runs carry stride length, vertical oscillation and ground contact time; rides their speed; wheelchair workouts their distance and pushes; skiing, snowboarding, paddling and skating their own distance (and paddling and cross-country skiing their speed, iOS 18). Before, these were in the day files only.
+- **Every workout file names its sport.** `activity_name` says `yoga` where `activity` says `other:57`.
 - **Pace alerts can watch your average pace.** A run or ride step with a pace range used to alert on the current pace only. GPS pace jumps, so the Watch tapped often. A step may now carry `"alert_metric": "average"` (the step's average so far) or `"current"`; `"pace_metric"`, the name the runner asked for, is read the same. Uses WorkoutKit's `WorkoutAlertMetric`.
 - **Pace alerts setting** (Import tab → Sync to Watch): Current or Average, for the run and ride steps whose plan does not say. Current by default, so plans and Watches work as before until you change it. A plan already on the Watch keeps its alerts until you put it on again.
 - **Every Watch alert in plans.** Besides a heart-rate zone and a pace range, a step's one alert can be a heart-rate range in bpm (every sport), a pace target, a power range or target (outdoor run, rides), a cycling power zone (rides), or a cadence range or target (outdoor run, rides). Power alerts can watch the average too.
 - **Swim sets on a send-off.** A swim distance can carry its time, 100 m on 2:00, as WorkoutKit's pool swim distance-with-time goal (iOS 18; a plain distance before).
 - See parts names every alert ("130–145 bpm", "200–240 W, average", "175 per min") and the send-off ("100 m in 2:00").
 
+### Fixed
+- **An indoor row with a distance goal no longer fails on the Watch.** The Watch measures no distance for indoor rowing in a custom workout, but plans allowed it, so Put on Watch failed. Plans now refuse it with that reason; a `single_goal` distance and outdoor `row` still work.
+- A plan for strength training now finds a session recorded as functional strength training, and the other way round.
+
 ### Server and plan format
+- `sport` takes the 83 sports of `docs/sports.json` (the list with what each takes: `docs/sports.md`) and `multisport`. New plan fields `single_goal` `{type, value}` and `multisport` `{legs}`; a plan is one kind: steps, a pacer, a single goal or multisport. `push_plan` says when a plan needs app 1.1.4.
+- `list_workouts` rows and `get_workout` carry `activity_name`; the `sport` filter takes names too (`yoga`, `downhill_ski`).
 - `healthaccess.plan.v1` steps take `hr_bpm`, `pace_target_s_per_km`, `power_w`, `power_target_w`, `power_zone`, `cadence`, `cadence_target` and `alert_metric`; a `distance_m` goal takes `time_s` on swims. All optional, so every older plan stays valid. `push_plan` checks sports and limits, refuses two alerts on one step, and says when the app must be 1.1.4. An older app reads the plan, puts the steps on the Watch without the new alerts, alerts on the current pace and treats a distance with a time as a plain distance.
 - No calorie goals: WorkoutKit takes none in a custom workout, for any sport.
 - The plan prompts, the in-app guide for AIs that write plans into a cloud drive, `docs/schema.md` (with a table of every alert), `docs/mcp.md` and the plans page say how to use them.
 
 ### For developers
-- The sport tables in `core/src/model/plan.rs` and `PlanInstaller` follow WorkoutKit's `supportsAlert` and `supportsGoal` on iOS 27.3; `WatchAlertTests.testTheSportTablesMatchWorkoutKit` checks them against WorkoutKit itself.
+- One sport table for server and app: `docs/sports.json`. The server reads it (`core/src/sports.rs`, through the `core/sports.json` link); `scripts/sync-sports.py` writes `app/HealthAccess/Model/Sports.swift` and `docs/sports.md` from it (`--check` for CI). The table follows WorkoutKit's `supportsAlert` and `supportsGoal` on iOS 27.3; `WatchAlertTests.testTheSportTableMatchesWorkoutKit` checks every sport, its Apple number and its symbol against WorkoutKit and UIKit.
+- The simulator's WorkoutKit says yes to every activity, also to Apple numbers that do not exist; the Watch's own Workout app may offer custom workouts for fewer sports. Not checked on a real Watch yet.
 - If WorkoutKit refuses an average alert for an activity, the app uses the current value and logs it; a power alert with a metric needs iOS 17.4, before that it watches the current power.
+- Tests for sports: `core` (`the_table_is_whole_and_consistent`, `exported_workouts_get_a_name_and_find_their_plans`, `every_sport_of_the_watch_and_its_distance`, `a_wheelchair_run_alerts_on_the_average_pace_only`, `a_single_goal_plan_has_one_goal_and_calories_work`, `a_multisport_plan_chains_swims_rides_and_runs`), the app (`testEverySportBuildsAPlanForTheWatch`, `testASingleGoalPlanTakesCalories`, `testAMultisportPlanChainsItsLegs`, `testAWheelchairRunAlertsOnTheAveragePace`) and `mcp/tests/stdio.rs`.
 - Tests: `core` (`every_watch_alert_has_its_sports_and_limits`, `average_works_for_pace_and_power_alerts_only`, `a_swim_distance_can_carry_its_time`, `pace_metric_picks_average_or_current_pace_for_the_alert`), `mcp/tests/stdio.rs` (`push_plan_keeps_every_watch_alert_and_the_swim_send_off`), `HealthAccessTests/WatchAlertTests.swift`.
 
 ## 1.1.3 (app build 40, app only), 2026-12-13: a stuck workout no longer stops the sync, the latest plan up top, Put on Watch again, and a tidy Watch

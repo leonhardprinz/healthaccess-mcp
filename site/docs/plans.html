@@ -73,9 +73,9 @@
 }</pre>
 <h3>Rules the server checks</h3>
 <ul>
-  <li><code>sport</code> is one of <code>run</code>, <code>indoor_run</code>, <code>walk</code>, <code>hike</code>, <code>cycle</code>, <code>indoor_cycle</code>, <code>pool_swim</code>, <code>open_water_swim</code>, <code>indoor_row</code>, <code>hiit</code>, <code>elliptical</code> or <code>strength</code>. The Watch doesn't measure distance for <code>hiit</code>, <code>elliptical</code> and <code>strength</code>, so their steps take time or open goals.</li>
+  <li><code>sport</code> is one of the Watch's 83 sports: runs, walks and hikes, wheelchair walks and runs, rides and hand cycling, pool and open-water swims, rowing, paddling, surfing, skiing, snowboarding, skating, strength, HIIT, yoga, pilates, dance, boxing, climbing, racket, ball and field sports, golf and more. <a href="/ref/sports.md">The list</a> says what each takes. Steps take distance goals only where the Watch measures distance; the rest take time or open goals. Before app 1.1.4 there were twelve: <code>run</code>, <code>indoor_run</code>, <code>walk</code>, <code>hike</code>, <code>cycle</code>, <code>indoor_cycle</code>, <code>pool_swim</code>, <code>open_water_swim</code>, <code>indoor_row</code>, <code>hiit</code>, <code>elliptical</code>, <code>strength</code>.</li>
   <li><code>name</code> is not empty and at most 40 characters.</li>
-  <li>At least one block, or a <code>pacer</code> (see below). <code>repeat</code> is 1 to 99, and each block has at least one step.</li>
+  <li>At least one block, or instead a <code>pacer</code>, a <code>single_goal</code> or a <code>multisport</code> (see below). <code>repeat</code> is 1 to 99, and each block has at least one step.</li>
   <li><code>goal.type</code> is <code>time_s</code> or <code>distance_m</code> with a positive value, or <code>open</code> without one. An open step lasts until you tap on the Watch.</li>
   <li><code>zone</code>, when given, is 1 to 5. These are the Watch's own heart-rate zones, and the Watch alerts you when you leave the zone.</li>
   <li>A step has one alert. Besides <code>zone</code>, it can be one of these. The ones marked 1.1.4 need app 1.1.4.
@@ -129,6 +129,22 @@
   "scheduled_for": "2026-11-28T08:00:00Z"
 }</pre>
 <p>Both need the Health Access app 1.0.5 or later.</p>
+
+<h2>One goal, and calories</h2>
+<p>A plan can be one goal for the whole workout instead of steps: a time, a distance, active calories or open. It's the only way the Watch takes a calorie goal. Any sport works; a distance only where the Watch measures one. App 1.1.4.</p>
+<pre>{
+  "name": "Burn 300",
+  "sport": "indoor_cycle",
+  "single_goal": {"type": "energy_kcal", "value": 300}
+}</pre>
+
+<h2>Triathlon, duathlon, brick</h2>
+<p>With <code>"sport": "multisport"</code>, a plan is a chain of legs: <code>pool_swim</code>, <code>open_water_swim</code>, <code>cycle</code>, <code>indoor_cycle</code>, <code>run</code> or <code>indoor_run</code>, 2 to 10 of them, a change of sport each time. The Watch moves from leg to leg and records the transitions. App 1.1.4.</p>
+<pre>{
+  "name": "Sprint tri",
+  "sport": "multisport",
+  "multisport": {"legs": ["open_water_swim", "cycle", "run"]}
+}</pre>
 
 <h2>Full example: a pool swim plan</h2>
 <p>This is the plan behind the example swim on the <a href="/docs/files">files page</a>, <code>plans/2026-05-13T19:02:11Z-s12.json</code> in the repository's <a href="/examples/README.md">synthetic example folder</a>, as <code>push_plan</code> wrote it. It's 1,200 m in six parts, about 36 minutes.</p>
@@ -184,8 +200,11 @@
   <li><b>Step names on the Watch</b> need iOS 18. On iOS 17 the workout installs without labels, and the app logs it.</li>
   <li><b>Labels</b>: the app cuts any label longer than 40 characters.</li>
   <li><b>Zone alerts</b>: the app drops and logs any that an activity doesn't support.</li>
-  <li><b>Sports</b>: the twelve listed above. <code>hiit</code>, <code>elliptical</code> and <code>strength</code> take time or open goals.</li>
-  <li><b>Pacer</b> plans work for outdoor runs and rides only.</li>
+  <li><b>Sports</b>: the 83 in <a href="/ref/sports.md">the list</a>. The simulator's WorkoutKit takes all of them; the Watch's own Workout app may offer custom workouts for fewer. An app before 1.1.4 knows the first twelve only.</li>
+  <li><b>Calories</b>: only as a single goal. The Watch takes no calorie goal in a workout with steps.</li>
+  <li><b>Indoor rowing</b>: no distance goals in steps; the Watch measures none for it in a custom workout.</li>
+  <li><b>Pacer</b> plans work for outdoor runs, wheelchair runs and rides only.</li>
+  <li><b>Multisport</b>: swims, rides and runs only, no steps inside a leg.</li>
 </ul>
 
 <div class="next"><b>Next:</b> <a href="/docs/prompts">Ideas for your AI</a> <a href="/docs/files">What is in the folder</a> <a href="/ref/mcp.md">push_plan in the tool reference</a></div>

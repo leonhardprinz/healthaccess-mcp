@@ -227,22 +227,15 @@ fn json_files(dir: &Path) -> Result<Vec<PathBuf>> {
     Ok(files)
 }
 
-/// Whether a workout with this activity code can be the run of a plan of this sport.
-/// Mirrors the app's `PlanInstaller.exportActivity`: indoor runs and rides export as
-/// `run` and `cycle`, and sports outside the contract's list as `other:<HealthKit raw type>`.
+/// Whether a workout with this activity code can be the run of a plan of this sport: the
+/// sport's `matches` in `docs/sports.json` (indoor runs and rides export as `run` and `cycle`,
+/// sports outside the export codes as `other:<HealthKit raw type>`; a strength plan takes
+/// traditional and functional strength). A pool swim plan also takes an open-water swim.
 pub fn activity_fits_sport(activity: &str, sport: &str) -> bool {
-    match sport {
-        "pool_swim" | "open_water_swim" => matches!(activity, "pool_swim" | "open_water_swim"),
-        "run" | "indoor_run" => activity == "run",
-        "cycle" | "indoor_cycle" => activity == "cycle",
-        "walk" => activity == "walk",
-        "indoor_row" => activity == "indoor_row",
-        "hike" => activity == "other:24",
-        "hiit" => activity == "other:63",
-        "elliptical" => activity == "other:16",
-        "strength" => activity == "other:50",
-        _ => false,
+    if matches!(sport, "pool_swim" | "open_water_swim") {
+        return matches!(activity, "pool_swim" | "open_water_swim");
     }
+    crate::sports::activity_fits_sport(activity, sport)
 }
 
 /// Whether the steps the Watch recorded are the steps of this plan: every recorded step
@@ -257,6 +250,19 @@ pub fn ran_plan(plan: &Plan, w: &Workout) -> bool {
         return w
             .distance_m
             .is_some_and(|d| (d - p.distance_m).abs() <= p.distance_m * 0.25);
+    }
+    if let Some(g) = &plan.single_goal {
+        // One goal: a distance or a time within a quarter; calories and open goals fit
+        // whenever the sport does.
+        let got = match g.kind.as_str() {
+            "distance_m" => w.distance_m,
+            "time_s" => Some(w.duration_s),
+            _ => return true,
+        };
+        return got.is_some_and(|d| (d - g.value).abs() <= g.value * 0.25);
+    }
+    if plan.multisport.is_some() {
+        return true;
     }
     let blocks = plan.blocks.len() as u32;
     let mut steps = 0u32;

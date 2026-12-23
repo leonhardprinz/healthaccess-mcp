@@ -258,6 +258,7 @@ impl WorkoutV0 {
         Workout {
             schema: SCHEMA_V1.to_string(),
             healthaccess_version: None,
+            activity_name: None,
             id: self.uuid,
             activity,
             source: self.source,

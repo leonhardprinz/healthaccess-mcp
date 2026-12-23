@@ -73,6 +73,11 @@ pub struct Workout {
     pub id: String,
     /// `pool_swim | open_water_swim | indoor_row | run | walk | cycle | other:<hk raw>`.
     pub activity: String,
+    /// A readable name for `activity`: the code itself, or for `other:<n>` the sport's name
+    /// from `docs/sports.json` (`other:57` is `yoga`). Written by the app from 1.1.4; filled
+    /// in on reading for older files.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub activity_name: Option<String>,
     /// Source device or app name, e.g. "Apple Watch" or a third-party cycling app.
     #[serde(default)]
     pub source: String,
@@ -389,7 +394,7 @@ pub fn activity_label(activity: &str) -> String {
         "run" => "Run".into(),
         "walk" => "Walk".into(),
         "cycle" => "Cycle".into(),
-        other => other.replace('_', " "),
+        other => crate::sports::activity_name(other).replace('_', " "),
     }
 }
 
@@ -465,6 +470,12 @@ pub fn parse_workout(json: &str) -> Result<Workout> {
             Ok(v0.into_v1())
         }
     }
+    .map(|mut w| {
+        if w.activity_name.is_none() {
+            w.activity_name = Some(crate::sports::activity_name(&w.activity));
+        }
+        w
+    })
 }
 
 impl Workout {

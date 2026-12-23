@@ -1,3 +1,4 @@
+import UIKit
 import WorkoutKit
 import XCTest
 @testable import HealthAccess
@@ -162,35 +163,103 @@ final class WatchAlertTests: XCTestCase {
         }
     }
 
-    /// The sport tables (same as core/src/model/plan.rs) must say what WorkoutKit says, sport by sport.
-    func testTheSportTablesMatchWorkoutKit() {
-        for sport in PlanInstaller.supportedSports {
-            let (t, l) = PlanInstaller.activity(for: sport)
+    /// The sport table (docs/sports.json, which the server reads too) must say what WorkoutKit says, sport by sport.
+    func testTheSportTableMatchesWorkoutKit() {
+        XCTAssertGreaterThanOrEqual(Sports.all.count, 80)
+        for spec in Sports.all {
+            let sport = spec.sport, t = spec.activity, l = spec.location
+            XCTAssertEqual(t.rawValue, spec.hk, "\(sport): Apple number")
+            XCTAssertNotNil(UIImage(systemName: spec.symbol), "\(sport): symbol \(spec.symbol)")
+            XCTAssertEqual(PlanInstaller.activity(for: sport).type, t, sport)
             func yes(_ a: any WorkoutAlert) -> Bool { CustomWorkout.supportsAlert(a, activity: t, location: l) }
+            func goal(_ g: WorkoutGoal) -> Bool { CustomWorkout.supportsGoal(g, activity: t, location: l) }
+            XCTAssertTrue(goal(.time(600, .seconds)), "\(sport): time")
+            XCTAssertTrue(goal(.open), "\(sport): open")
+            XCTAssertEqual(goal(.distance(1000, .meters)), spec.distance, "\(sport): distance")
             XCTAssertTrue(yes(HeartRateZoneAlert(zone: 2)), "\(sport): heart-rate zone")
             XCTAssertTrue(yes(HeartRateRangeAlert.heartRate(120...140)), "\(sport): heart-rate range")
-            XCTAssertEqual(yes(SpeedRangeAlert.speed(3...4, unit: .metersPerSecond, metric: .average)),
-                           PlanInstaller.paceSports.contains(sport), "\(sport): pace range")
-            XCTAssertEqual(yes(SpeedThresholdAlert.speed(3.5, unit: .metersPerSecond, metric: .average)),
-                           PlanInstaller.paceSports.contains(sport), "\(sport): pace target")
+            XCTAssertEqual(yes(SpeedRangeAlert.speed(3...4, unit: .metersPerSecond, metric: .average)), spec.pace, "\(sport): average pace range")
+            XCTAssertEqual(yes(SpeedRangeAlert.speed(3...4, unit: .metersPerSecond, metric: .current)), spec.pace && !spec.paceAverageOnly,
+                           "\(sport): current pace range")
+            XCTAssertEqual(yes(SpeedThresholdAlert.speed(3.5, unit: .metersPerSecond, metric: .current)), spec.pace && !spec.paceAverageOnly,
+                           "\(sport): pace target")
             if #available(iOS 17.4, *) {
-                XCTAssertEqual(yes(PowerRangeAlert.power(200...240, unit: .watts, metric: .average)),
-                               PlanInstaller.powerSports.contains(sport), "\(sport): power range")
-                XCTAssertEqual(yes(PowerThresholdAlert.power(220, unit: .watts, metric: .average)),
-                               PlanInstaller.powerSports.contains(sport), "\(sport): power target")
+                XCTAssertEqual(yes(PowerRangeAlert.power(200...240, unit: .watts, metric: .average)), spec.power, "\(sport): power range")
+                XCTAssertEqual(yes(PowerThresholdAlert.power(220, unit: .watts, metric: .average)), spec.power, "\(sport): power target")
             }
-            XCTAssertEqual(yes(PowerZoneAlert(zone: 3)), PlanInstaller.powerZoneSports.contains(sport), "\(sport): power zone")
-            XCTAssertEqual(yes(CadenceRangeAlert.cadence(85...95)), PlanInstaller.cadenceSports.contains(sport), "\(sport): cadence")
-            XCTAssertEqual(yes(CadenceThresholdAlert.cadence(90)), PlanInstaller.cadenceSports.contains(sport), "\(sport): cadence target")
+            XCTAssertEqual(yes(PowerZoneAlert(zone: 3)), spec.powerZone, "\(sport): power zone")
+            XCTAssertEqual(yes(CadenceRangeAlert.cadence(85...95)), spec.cadence, "\(sport): cadence")
+            XCTAssertEqual(yes(CadenceThresholdAlert.cadence(90)), spec.cadence, "\(sport): cadence target")
             if #available(iOS 18.0, *) {
                 let sendOff = WorkoutGoal.poolSwimDistanceWithTime(Measurement(value: 100, unit: .meters),
                                                                    Measurement(value: 120, unit: .seconds))
-                XCTAssertEqual(CustomWorkout.supportsGoal(sendOff, activity: t, location: l),
-                               PlanInstaller.distanceWithTimeSports.contains(sport), "\(sport): distance with a time")
+                XCTAssertEqual(goal(sendOff), spec.sendOff, "\(sport): distance with a time")
             }
-            // No sport takes a calorie goal in a custom workout, so plans have none.
-            XCTAssertFalse(CustomWorkout.supportsGoal(.energy(300, .kilocalories), activity: t, location: l), "\(sport): energy")
+            // No sport takes a calorie goal in a custom workout; a single-goal plan takes one for every sport.
+            XCTAssertFalse(goal(.energy(300, .kilocalories)), "\(sport): energy in steps")
+            XCTAssertTrue(SingleGoalWorkout.supportsGoal(.energy(300, .kilocalories), activity: t, location: l), "\(sport): single energy")
+            XCTAssertEqual(SingleGoalWorkout.supportsGoal(.distance(1000, .meters), activity: t, location: l), spec.distance,
+                           "\(sport): single distance")
+            if spec.pacer { XCTAssertTrue(PacerWorkout.supportsActivity(t), "\(sport): pacer") }
+            XCTAssertTrue(spec.matches.allSatisfy { PlanInstaller.activityFits($0, sport: sport) }, sport)
         }
+        XCTAssertEqual(Sports.activityName("other:57"), "yoga")
+        XCTAssertEqual(Sports.activityName("run"), "run")
+    }
+
+    // MARK: every sport, one goal, multisport
+
+    func testEverySportBuildsAPlanForTheWatch() throws {
+        for spec in Sports.all {
+            let goal = spec.distance ? #"{"type": "distance_m", "value": 1000}"# : #"{"type": "time_s", "value": 600}"#
+            let doc = try plan(["{\"goal\": \(goal), \"hr_bpm\": [120, 140]}"], sport: spec.sport)
+            XCTAssertEqual(try built(doc).count, 1, spec.sport)
+        }
+    }
+
+    func testASingleGoalPlanTakesCalories() throws {
+        func single(_ sport: String, _ goal: String) throws -> WorkoutPlan.Workout {
+            let json = """
+            {"schema": "healthaccess.plan.v1", "id": "2026-12-23T07:00:00Z-one", "name": "One", "sport": "\(sport)",
+             "blocks": [], "single_goal": \(goal)}
+            """
+            let doc = try HealthAccessJSON.decode(PlanDoc.self, from: Data(json.utf8))
+            try PlanInstaller.validate(doc)
+            return try PlanInstaller.build(doc).plan.workout
+        }
+        guard case .goal(let yoga) = try single("yoga", #"{"type": "energy_kcal", "value": 300}"#) else { return XCTFail("not one goal") }
+        XCTAssertEqual(yoga.activity, .yoga)
+        XCTAssertEqual(yoga.goal, .energy(300, .kilocalories))
+        guard case .goal(let run) = try single("run", #"{"type": "distance_m", "value": 5000}"#) else { return XCTFail("not one goal") }
+        XCTAssertEqual(run.goal, .distance(5000, .meters))
+        guard case .goal(let swim) = try single("open_water_swim", #"{"type": "time_s", "value": 1800}"#) else { return XCTFail("not one goal") }
+        XCTAssertEqual(swim.swimmingLocation, .openWater)
+        XCTAssertThrowsError(try single("yoga", #"{"type": "distance_m", "value": 1000}"#))
+        XCTAssertThrowsError(try single("run", #"{"type": "steps", "value": 1000}"#))
+    }
+
+    func testAMultisportPlanChainsItsLegs() throws {
+        func multi(_ legs: String) throws -> WorkoutPlan.Workout {
+            let json = """
+            {"schema": "healthaccess.plan.v1", "id": "2026-12-23T07:00:00Z-tri", "name": "Tri", "sport": "multisport",
+             "blocks": [], "multisport": {"legs": \(legs)}}
+            """
+            let doc = try HealthAccessJSON.decode(PlanDoc.self, from: Data(json.utf8))
+            try PlanInstaller.validate(doc)
+            XCTAssertEqual(doc.summaryLine.isEmpty, false)
+            return try PlanInstaller.build(doc).plan.workout
+        }
+        guard case .swimBikeRun(let tri) = try multi(#"["open_water_swim", "cycle", "run"]"#) else { return XCTFail("not multisport") }
+        XCTAssertEqual(tri.activities, [.swimming(.openWater), .cycling(.outdoor), .running(.outdoor)])
+        guard case .swimBikeRun(let brick) = try multi(#"["indoor_cycle", "indoor_run"]"#) else { return XCTFail("not multisport") }
+        XCTAssertEqual(brick.activities, [.cycling(.indoor), .running(.indoor)])
+        XCTAssertThrowsError(try multi(#"["run"]"#))
+        XCTAssertThrowsError(try multi(#"["row", "run"]"#))
+    }
+
+    func testAWheelchairRunAlertsOnTheAveragePace() throws {
+        let doc = try plan([#"{"goal": {"type": "distance_m", "value": 1000}, "pace_s_per_km": [240, 260]}"#], sport: "wheelchair_run")
+        XCTAssertEqual((try built(doc, setting: .current).first?.step.alert as? SpeedRangeAlert)?.metric, .average)
     }
 
     // MARK: See parts and the setting

@@ -25,6 +25,7 @@ extension PlanDoc {
     /// Planned metres over all distance goals (time goals excluded), repeats included.
     var plannedDistance: Double? {
         if let pacer { return pacer.distanceM }
+        if let singleGoal { return singleGoal.type == "distance_m" ? singleGoal.value : nil }
         var total = 0.0
         func add(_ s: PlanStep?, times: Int = 1) {
             guard let s, s.goal.type == "distance_m" else { return }
@@ -38,21 +39,20 @@ extension PlanDoc {
 
     /// Seconds per metre used for distance goals, a relaxed pace per sport: 2:30 per 100 m swimming, 2:00 per 500 m
     /// rowing, 6:00 per km running, 11:00 per km walking, 13:00 per km hiking, 22 km/h cycling.
-    private var secondsPerMetre: Double {
-        switch sport {
-        case "indoor_row": return 0.24
-        case "run", "indoor_run": return 0.36
-        case "walk": return 0.66
-        case "hike": return 0.78
-        case "cycle", "indoor_cycle": return 0.164
-        default: return 1.5
-        }
-    }
+    private var secondsPerMetre: Double { Sports.spec(sport)?.secondsPerMetre ?? 1.5 }
 
     /// Time estimate: distance goals at the sport's pace, time goals as they are, an open step (a set) as 45 s, rests
     /// included. A pacer plan takes its own time.
     var estimatedSeconds: Int {
         if let pacer { return safeInt(pacer.timeS) ?? 0 }
+        if let singleGoal {
+            switch singleGoal.type {
+            case "time_s": return safeInt(singleGoal.value) ?? 0
+            case "distance_m": return safeInt(singleGoal.value * secondsPerMetre) ?? 0
+            default: return 0
+            }
+        }
+        if multisport != nil { return 0 }
         func seconds(_ s: PlanStep?) -> Double {
             guard let s else { return 0 }
             switch s.goal.type {
@@ -71,6 +71,8 @@ extension PlanDoc {
         if let pacer {
             return "\(Format.distance(pacer.distanceM)) in \(Format.duration(safeInt(pacer.timeS) ?? 0)) · \(pacerPace(pacer))"
         }
+        if let multisport { return multisport.legs.map { Sports.spec($0)?.title ?? $0 }.joined(separator: " → ") }
+        if let singleGoal { return singleGoalText(singleGoal) }
         var parts: [String] = []
         if let d = plannedDistance { parts.append(Format.distance(d)) }
         parts.append("\(totalSteps) part\(totalSteps == 1 ? "" : "s")")
@@ -79,7 +81,17 @@ extension PlanDoc {
     }
 
     /// "pool swim", "indoor row": the trailing word on the card.
-    var sportWords: String { ActivityMapping.title(sport).lowercased() }
+    var sportWords: String { sport == "multisport" ? "multisport" : (Sports.spec(sport)?.title ?? ActivityMapping.title(sport)).lowercased() }
+
+    /// "300 kcal", "5 km", "45 min", "until you stop".
+    private func singleGoalText(_ goal: PlanSingleGoal) -> String {
+        switch goal.type {
+        case "energy_kcal": return "\(Int(goal.value.rounded())) kcal"
+        case "distance_m": return Format.distance(goal.value)
+        case "open": return "until you stop"
+        default: return Format.duration(safeInt(goal.value) ?? 0)
+        }
+    }
 
     /// "5:00 per km" for a run, "30 km/h" for a ride.
     private func pacerPace(_ pacer: PlanPacer) -> String {
@@ -89,6 +101,14 @@ extension PlanDoc {
     }
 
     var parts: [Part] {
+        if let multisport {
+            return multisport.legs.enumerated().map { i, leg in
+                Part(id: "leg\(i)", section: "Leg \(i + 1)", label: Sports.spec(leg)?.title ?? leg, goal: "open", zone: nil)
+            }
+        }
+        if let singleGoal {
+            return [Part(id: "goal", section: "Goal", label: Sports.spec(sport)?.title ?? sport, goal: singleGoalText(singleGoal), zone: nil)]
+        }
         if let pacer {
             return [Part(id: "pacer", section: "Pacer", label: "Even pace, \(pacerPace(pacer))",
                          goal: "\(Format.distance(pacer.distanceM)) in \(Format.duration(safeInt(pacer.timeS) ?? 0))", zone: nil)]
