@@ -716,11 +716,14 @@ struct PlanStep: Codable, Sendable, Hashable {
     var zone: Int?
     /// A pace range to alert on, seconds per km, either order: `[290, 310]` is 4:50 to 5:10 per km. Run and cycle.
     var paceSPerKm: [Double]?
+    /// `current` or `average`: which pace that alert watches. Nil leaves it to the app's setting (1.1.4).
+    var paceMetric: String?
     var label: String?
 
     enum CodingKeys: String, CodingKey {
         case kind, goal, zone, label
         case paceSPerKm = "pace_s_per_km"
+        case paceMetric = "pace_metric"
     }
 
     /// (fast, slow) seconds per km.

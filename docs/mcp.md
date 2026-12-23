@@ -352,7 +352,8 @@ at least one block, `repeat` 1 to 99, each with at least one step, or instead a 
 `time_s` or `distance_m` with a positive value, or `open` without one (the step lasts until the
 athlete taps: one per strength set, exercise, reps and weight in the label); `zone` 1 to 5 (the Watch's own HR zones),
 or on `run`, `indoor_run`, `cycle` and `indoor_cycle` steps `pace_s_per_km: [fast, slow]` (a pace range the Watch
-alerts on; one alert per step);
+alerts on; one alert per step), with an optional `pace_metric` `current` or `average` (which pace the alert watches;
+left out, the athlete's setting in the app decides; app 1.1.4);
 `label` at most 40 characters; `kind` is `work` or `recovery`. Every violation is
 reported in one message. Labels are what the athlete reads on the wrist and what names
 the executed steps later, so make them instructions.

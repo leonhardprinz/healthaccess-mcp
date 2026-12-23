@@ -2,6 +2,22 @@
 
 Versions are one number for everything: the app's `MARKETING_VERSION`, the Rust crates and the npm packages (`scripts/bump-version.sh`). The app's build number counts up on its own. Dates are Europe/Ljubljana.
 
+## Unreleased (next: 1.1.4, app and server): average-pace alerts for runs and rides
+
+Asked for by a runner on 23 Dec 2026: alerts on the current GPS pace tapped all the time on long repeats.
+
+### New
+- **Pace alerts can watch your average pace.** A run or ride step with a pace range used to alert on the current pace only. GPS pace jumps, so the Watch tapped often, and the Watch shows heart rate next to average pace but not next to current pace. A step may now carry `"pace_metric": "average"` (the step's average pace so far) or `"current"`. Uses WorkoutKit's `WorkoutAlertMetric`.
+- **Pace alerts setting** (Import tab → Sync to Watch): Current or Average, for the run and ride steps whose plan does not say. Current by default, so plans and Watches work as before until you change it. A plan already on the Watch keeps its alerts until you put it on again.
+- See parts says "average" next to such a pace range.
+
+### Server and plan format
+- `healthaccess.plan.v1` steps take an optional `pace_metric` (`current` or `average`), only next to `pace_s_per_km`. `push_plan` checks it and says when the app must be 1.1.4. An older app reads the plan and alerts on the current pace. The in-app guide for AIs that write plans into a cloud drive, `docs/schema.md`, `docs/mcp.md` and the plans page say how to use it.
+
+### For developers
+- If WorkoutKit refuses an average pace alert for an activity, the app uses the current pace and logs it.
+- Tests: `core` (`pace_metric_picks_average_or_current_pace_for_the_alert`), `mcp/tests/stdio.rs` (`push_plan_keeps_the_pace_metric_of_a_run`), `HealthAccessTests/PaceAlertTests.swift`.
+
 ## 1.1.3 (app build 40, app only), 2026-12-13: a stuck workout no longer stops the sync, the latest plan up top, Put on Watch again, and a tidy Watch
 
 The server, npm packages and MCP registry stay at 1.1.2: nothing changed there.

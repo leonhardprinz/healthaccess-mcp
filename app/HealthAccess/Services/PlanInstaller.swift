@@ -118,6 +118,12 @@ enum PlanInstaller {
             }
             guard step.zone == nil else { throw HealthAccessError("\(context): one alert per step, a zone or a pace") }
         }
+        if let metric = step.paceMetric {
+            guard PaceAlertMetric(rawValue: metric) != nil else {
+                throw HealthAccessError("\(context): pace_metric must be current or average, got \(metric)")
+            }
+            guard step.paceSPerKm != nil else { throw HealthAccessError("\(context): pace_metric goes with pace_s_per_km") }
+        }
         if step.goal.type == "open" {
             if let zone = step.zone, !(1...5).contains(zone) { throw HealthAccessError("\(context): zone must be 1–5") }
             return
@@ -164,7 +170,8 @@ enum PlanInstaller {
     /// IntervalBlock(steps:iterations:), IntervalStep(_:step:), WorkoutStep(goal:alert:displayName:) (displayName iOS 18+),
     /// WorkoutGoal.distance/.time/.open, HeartRateZoneAlert(zone:), SpeedRangeAlert.speed(_:unit:metric:) (iOS 27.2 SDK).
     /// Pool length is not expressible; the Watch uses its own setting.
-    static func build(_ plan: PlanDoc) throws -> Built {
+    /// `paceMetric`: the app's setting, for pace alerts on steps whose plan names no `pace_metric`.
+    static func build(_ plan: PlanDoc, paceMetric: PaceAlertMetric = .current) throws -> Built {
         let (type, location) = activity(for: plan.sport)
         if let pacer = plan.pacer {
             // WorkoutKit's pacer: the Watch shows ahead of or behind the even pace for the whole distance.
@@ -176,19 +183,24 @@ enum PlanInstaller {
         }
         guard CustomWorkout.supportsActivity(type) else { throw HealthAccessError("WorkoutKit does not support custom \(type.humanName) workouts") }
         var warnings: [String] = []
-        let warmup = try plan.warmup.map { try workoutStep($0, type: type, location: location, context: "warmup", warnings: &warnings) }
+        let warmup = try plan.warmup.map {
+            try workoutStep($0, type: type, location: location, paceMetric: paceMetric, context: "warmup", warnings: &warnings)
+        }
         var blocks: [IntervalBlock] = []
         for (i, block) in plan.blocks.enumerated() {
             var steps: [IntervalStep] = []
             for (j, step) in block.steps.enumerated() {
-                let ws = try workoutStep(step, type: type, location: location, context: "block \(i + 1) step \(j + 1)", warnings: &warnings)
+                let ws = try workoutStep(step, type: type, location: location, paceMetric: paceMetric,
+                                         context: "block \(i + 1) step \(j + 1)", warnings: &warnings)
                 // No kind means work, as the plan tool promises ("default work"). A rest says so.
                 let kind = step.kind ?? "work"
                 steps.append(IntervalStep(kind == "recovery" ? .recovery : .work, step: ws))
             }
             blocks.append(IntervalBlock(steps: steps, iterations: block.repeatCount))
         }
-        let cooldown = try plan.cooldown.map { try workoutStep($0, type: type, location: location, context: "cooldown", warnings: &warnings) }
+        let cooldown = try plan.cooldown.map {
+            try workoutStep($0, type: type, location: location, paceMetric: paceMetric, context: "cooldown", warnings: &warnings)
+        }
         let custom = CustomWorkout(activity: type, location: location, displayName: plan.name, warmup: warmup, blocks: blocks, cooldown: cooldown)
         return Built(plan: WorkoutPlan(.custom(custom), id: stableID(plan.id)), warnings: warnings)
     }
@@ -204,7 +216,7 @@ enum PlanInstaller {
     }
 
     private static func workoutStep(_ step: PlanStep, type: HKWorkoutActivityType, location: HKWorkoutSessionLocationType,
-                                    context: String, warnings: inout [String]) throws -> WorkoutStep {
+                                    paceMetric: PaceAlertMetric, context: String, warnings: inout [String]) throws -> WorkoutStep {
         let goal: WorkoutGoal
         switch step.goal.type {
         case "distance_m": goal = .distance(step.goal.value, .meters)
@@ -216,8 +228,15 @@ enum PlanInstaller {
         }
         var alert: (any WorkoutAlert)?
         if let pace = step.paceRange {
-            // Seconds per km to metres per second: the slow end is the low speed.
-            let paceAlert = SpeedRangeAlert.speed((1000 / pace.slow)...(1000 / pace.fast), unit: .metersPerSecond, metric: .current)
+            // Seconds per km to metres per second: the slow end is the low speed. The step's own pace_metric wins over
+            // the app's setting. Average pace smooths the GPS jumps that make current-pace alerts tap all the time.
+            let speeds = (1000 / pace.slow)...(1000 / pace.fast)
+            let metric = step.paceMetric.flatMap(PaceAlertMetric.init(rawValue:)) ?? paceMetric
+            var paceAlert = SpeedRangeAlert.speed(speeds, unit: .metersPerSecond, metric: metric.workoutKit)
+            if metric == .average, !CustomWorkout.supportsAlert(paceAlert, activity: type, location: location) {
+                paceAlert = SpeedRangeAlert.speed(speeds, unit: .metersPerSecond, metric: .current)
+                warnings.append("\(context): average pace alert not supported for \(type.humanName), current pace used")
+            }
             if CustomWorkout.supportsAlert(paceAlert, activity: type, location: location) {
                 alert = paceAlert
             } else {
@@ -381,5 +400,15 @@ enum PlanInstaller {
                                  workoutkitId: status.workoutkitId.flatMap(UUID.init(uuidString:)),
                                  scheduledFor: status.scheduledFor ?? doc.scheduledFor, doc: doc, active: active)
         })
+    }
+}
+
+extension PaceAlertMetric {
+    /// WorkoutKit's name for it (`WorkoutAlertMetric`, iOS 17).
+    var workoutKit: WorkoutAlertMetric {
+        switch self {
+        case .current: return .current
+        case .average: return .average
+        }
     }
 }

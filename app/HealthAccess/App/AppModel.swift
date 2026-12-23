@@ -1365,7 +1365,7 @@ final class AppModel {
     func shareWorkoutFile(_ item: PlanItem) async {
         guard let doc = item.doc else { return }
         do {
-            let built = try PlanInstaller.build(doc)
+            let built = try PlanInstaller.build(doc, paceMetric: settings.paceAlertMetric)
             let url = try await PlanInstaller.workoutFile(WorkoutPlan(built.plan.workout, id: UUID()), name: doc.name)
             log("plan \(doc.name) shared as a workout file", .plan)
             shareItems = ShareItems(items: [url])
@@ -1429,7 +1429,7 @@ final class AppModel {
         guard let folder, let doc = item.doc else { return nil }
         var built: PlanInstaller.Built?
         do {
-            let b = try PlanInstaller.build(doc)
+            let b = try PlanInstaller.build(doc, paceMetric: settings.paceAlertMetric)
             built = b
             for warning in b.warnings { log("plan \(doc.name): \(warning)", .plan) }
             if let message = await PlanInstaller.schedule(b.plan, at: date, fresh: fresh) { throw HealthAccessError(message) }
@@ -1478,7 +1478,7 @@ final class AppModel {
             guard PlanInstaller.isSupported else { throw HealthAccessError("WorkoutKit does not work on this iPhone. Check that a Watch is paired.") }
             let auth = await PlanInstaller.authorize()
             guard auth.authorized else { throw HealthAccessError("WorkoutKit permission is \(auth.description)") }
-            let built = try PlanInstaller.build(doc)
+            let built = try PlanInstaller.build(doc, paceMetric: settings.paceAlertMetric)
             for warning in built.warnings { log("plan \(doc.name): \(warning)", .plan) }
             previewing = PreviewSession(item: item, plan: built.plan)
             log("plan \(doc.name) preview opened", .plan)

@@ -23,6 +23,27 @@ enum PutOnWatchMode: String, CaseIterable, Identifiable {
     }
 }
 
+/// Which pace the pace alert of a run or ride step watches (Import tab → Sync to Watch). A plan step that names its own
+/// `pace_metric` keeps it; this is for the steps that leave it out. Current is what every version before 1.1.4 did.
+enum PaceAlertMetric: String, CaseIterable, Identifiable, Sendable {
+    case current, average
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .current: return "Current"
+        case .average: return "Average"
+        }
+    }
+
+    var line: String {
+        switch self {
+        case .current: return "Run and ride alerts watch your pace right now."
+        case .average: return "Run and ride alerts watch your average pace in the step."
+        }
+    }
+}
+
 /// The newest workout the last sync wrote: what the Export tab shows as "synced".
 struct SyncedWorkout: Codable, Equatable, Sendable {
     var id: String
@@ -104,6 +125,8 @@ final class AppSettings {
     var autoOffered: Bool { didSet { d.set(autoOffered, forKey: Self.key("autoOffered")) } }
     /// Plans tab: after each Put on Watch, older plans leave the Watch. Everything ahead stays, plus the last one. On by default.
     var tidyWatch: Bool { didSet { d.set(tidyWatch, forKey: Self.key("tidyWatch")) } }
+    /// Plans tab: the pace a run or ride step's pace alert watches when its plan does not say. Current by default.
+    var paceAlertMetric: PaceAlertMetric { didSet { d.set(paceAlertMetric.rawValue, forKey: Self.key("paceAlertMetric")) } }
     /// Last time new sleep woke the app while it was closed.
     var lastSleepWake: Date? { didSet { d.set(lastSleepWake, forKey: Self.key("lastSleepWake")) } }
     /// Last time the Shortcuts action asked for a sync.
@@ -152,6 +175,7 @@ final class AppSettings {
         autoPutOnWatch = d.bool(forKey: Self.key("autoPutOnWatch"))
         autoOffered = d.bool(forKey: Self.key("autoOffered"))
         tidyWatch = d.object(forKey: Self.key("tidyWatch")) as? Bool ?? true
+        paceAlertMetric = d.string(forKey: Self.key("paceAlertMetric")).flatMap(PaceAlertMetric.init(rawValue:)) ?? .current
         lastSleepWake = d.object(forKey: Self.key("lastSleepWake")) as? Date
         lastShortcutRun = d.object(forKey: Self.key("lastShortcutRun")) as? Date
         sleepByNight = d.bool(forKey: Self.key("sleepByNight"))

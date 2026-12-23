@@ -488,6 +488,7 @@ fn step_to_plan(s: &CodecStep, kind: Option<&str>) -> PlanStep {
         },
         zone: s.alert.as_ref().map(|a| a.zone.min(255) as u8),
         pace_s_per_km: None,
+        pace_metric: None,
         label: s.label.clone(),
     }
 }

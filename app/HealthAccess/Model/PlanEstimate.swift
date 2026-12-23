@@ -109,10 +109,11 @@ extension PlanDoc {
         }
         func paceText(_ s: PlanStep) -> String? {
             guard let p = s.paceRange else { return nil }
+            let average = s.paceMetric == PaceAlertMetric.average.rawValue ? ", average" : ""
             if sport == "cycle" || sport == "indoor_cycle" {
-                return String(format: "%.1f–%.1f km/h", 3600 / p.slow, 3600 / p.fast)
+                return String(format: "%.1f–%.1f km/h", 3600 / p.slow, 3600 / p.fast) + average
             }
-            return "\(Format.duration(safeInt(p.fast) ?? 0))–\(Format.duration(safeInt(p.slow) ?? 0)) per km"
+            return "\(Format.duration(safeInt(p.fast) ?? 0))–\(Format.duration(safeInt(p.slow) ?? 0)) per km" + average
         }
         var out: [Part] = []
         if let w = warmup {

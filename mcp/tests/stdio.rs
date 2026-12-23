@@ -797,3 +797,86 @@ fn starts_without_a_folder_and_finds_it_later() {
     let noted = std::fs::read_to_string(clients[0].path()).unwrap();
     assert!(noted.contains("\"early\""), "{noted}");
 }
+
+#[test]
+fn push_plan_keeps_the_pace_metric_of_a_run() {
+    let tmp = tempfile::tempdir().unwrap();
+    std::fs::create_dir_all(tmp.path().join("workouts")).unwrap();
+    std::fs::write(
+        tmp.path().join("index.json"),
+        r#"{"schema":"healthaccess.index.v1","workouts":[]}"#,
+    )
+    .unwrap();
+    let mut s = Session::start(tmp.path());
+    s.call(
+        1,
+        "initialize",
+        json!({"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "pace", "version": "1"}}),
+    );
+    s.send(json!({"jsonrpc": "2.0", "method": "notifications/initialized"}));
+    let tools = s.call(2, "tools/list", json!({}));
+    let push = tools["tools"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|t| t["name"] == "push_plan")
+        .unwrap()
+        .to_string();
+    assert!(push.contains("pace_metric"), "{push}");
+    assert!(push.contains("current or average pace"), "{push}");
+
+    let (err, plan) = s.tool_text(
+        3,
+        "push_plan",
+        json!({"plan": {"name": "3x10min", "sport": "run",
+            "warmup": {"goal": {"type": "time_s", "value": 600}, "zone": 2},
+            "blocks": [{"repeat": 3, "steps": [
+                {"kind": "work", "goal": {"type": "time_s", "value": 600}, "pace_s_per_km": [290, 310], "pace_metric": "average", "label": "10 min at 4:50-5:10"},
+                {"kind": "recovery", "goal": {"type": "time_s", "value": 120}, "pace_s_per_km": [360, 420]}]}],
+            "scheduled_for": "2026-12-27T08:00:00Z"}}),
+    );
+    assert!(!err, "{plan}");
+    let steps = &plan["plan"]["blocks"][0]["steps"];
+    assert_eq!(steps[0]["pace_metric"], "average");
+    assert!(steps[1].get("pace_metric").is_none(), "{steps}");
+    assert!(
+        plan["next"]
+            .as_str()
+            .unwrap()
+            .contains("from version 1.1.4"),
+        "{plan}"
+    );
+    let id = plan["id"].as_str().unwrap();
+    let file =
+        std::fs::read_to_string(tmp.path().join("plans").join(format!("{id}.json"))).unwrap();
+    assert!(file.contains("\"pace_metric\": \"average\""), "{file}");
+    let (_, plans) = s.tool_text(4, "list_plans", json!({}));
+    assert_eq!(plans["count"], 1, "{plans}");
+
+    let (err, bad) = s.tool_text(
+        5,
+        "push_plan",
+        json!({"plan": {"name": "bad", "sport": "run",
+            "blocks": [{"repeat": 1, "steps": [
+                {"goal": {"type": "time_s", "value": 600}, "pace_metric": "average"}]}]}}),
+    );
+    assert!(err, "{bad}");
+    assert!(
+        bad.as_str()
+            .unwrap()
+            .contains("pace_metric goes with pace_s_per_km"),
+        "{bad}"
+    );
+    let (err, bad) = s.tool_text(
+        6,
+        "push_plan",
+        json!({"plan": {"name": "bad", "sport": "run",
+            "blocks": [{"repeat": 1, "steps": [
+                {"goal": {"type": "time_s", "value": 600}, "pace_s_per_km": [290, 310], "pace_metric": "rolling"}]}]}}),
+    );
+    assert!(err, "{bad}");
+    assert!(
+        bad.as_str().unwrap().contains("current or average"),
+        "{bad}"
+    );
+}

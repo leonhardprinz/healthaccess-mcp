@@ -78,7 +78,8 @@
   <li>At least one block, or a <code>pacer</code> (see below). <code>repeat</code> is 1 to 99, and each block has at least one step.</li>
   <li><code>goal.type</code> is <code>time_s</code> or <code>distance_m</code> with a positive value, or <code>open</code> without one. An open step lasts until you tap on the Watch.</li>
   <li><code>zone</code>, when given, is 1 to 5. These are the Watch's own heart-rate zones, and the Watch alerts you when you leave the zone.</li>
-  <li><code>pace_s_per_km</code>, on a run or ride step, is a pace range in seconds per km, fast end first. So <code>[290, 310]</code> is 4:50 to 5:10 per km. The Watch taps when your current pace leaves that range. A step has one alert, either a zone or a pace. Walks, hikes and swims have no pace alerts on the Watch.</li>
+  <li><code>pace_s_per_km</code>, on a run or ride step, is a pace range in seconds per km, fast end first. So <code>[290, 310]</code> is 4:50 to 5:10 per km. The Watch taps when your pace leaves that range. A step has one alert, either a zone or a pace. Walks, hikes and swims have no pace alerts on the Watch.</li>
+  <li><code>pace_metric</code>, next to <code>pace_s_per_km</code>, says which pace the alert watches: <code>"current"</code> is your pace right now, <code>"average"</code> is your average pace in the step so far. GPS pace jumps a lot, so the current pace can tap often; the average stays steady. Leave it out and the app's setting decides (Import tab, Sync to Watch, Pace alerts; Current unless you change it). Needs app 1.1.4.</li>
   <li><code>label</code> is at most 40 characters. Write it as an instruction you can read on your wrist in the middle of a length, like "KICK on back, no board, hips up". The app cuts longer labels and logs it.</li>
   <li><code>kind</code> is <code>work</code> or <code>recovery</code>, and recovery steps are real rests.</li>
   <li>The server reports every problem in one message, so your AI can fix them all at once.</li>
@@ -91,7 +92,7 @@
   "sport": "run",
   "blocks": [
     {"repeat": 6, "steps": [
-      {"kind": "work",     "goal": {"type": "distance_m", "value": 1000}, "pace_s_per_km": [290, 310], "label": "1k at 10K pace"},
+      {"kind": "work",     "goal": {"type": "distance_m", "value": 1000}, "pace_s_per_km": [290, 310], "pace_metric": "average", "label": "1k at 10K pace"},
       {"kind": "recovery", "goal": {"type": "time_s", "value": 90}}
     ]}
   ]

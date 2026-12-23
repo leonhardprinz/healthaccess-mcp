@@ -62,10 +62,20 @@ struct PlansView: View {
                                     ? "Only plans ahead and the last one stay on the Watch."
                                     : "Off. Old plans stay on the Watch.")
                     }
+                    Picker(selection: Binding(get: { model.settings.paceAlertMetric }, set: { metric in
+                        model.settings.paceAlertMetric = metric
+                        model.log("pace alerts \(metric.rawValue)", .plan)
+                    })) {
+                        ForEach(PaceAlertMetric.allCases) { Text($0.title).tag($0) }
+                    } label: {
+                        InfoRow(symbol: "speedometer", tint: .accentColor,
+                                title: "Pace alerts",
+                                line: model.settings.paceAlertMetric.line)
+                    }
                 } header: {
                     SectionTitle("Sync to Watch")
                 } footer: {
-                    Text("Automatic runs when the app opens or iOS wakes it, within hours. Pull down to check now. The tidy runs each time a plan goes onto the Watch.")
+                    Text("Automatic runs when the app opens or iOS wakes it, within hours. Pull down to check now. The tidy runs each time a plan goes onto the Watch. Pace alerts count for run and ride plans that leave the choice to the app; a plan on the Watch keeps its alerts until you put it on again.")
                 }
 
                 let waiting = model.needsYou.filter { $0.id != latest?.id }

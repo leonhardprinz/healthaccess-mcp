@@ -83,6 +83,7 @@ enum PlanGuide {
         - `kind` is `work` or `recovery`. `zone` is 1 to 5, the Watch's own heart-rate zones. Labels have at most 40 characters.
         - At most 50 blocks, and 50 steps in a block. `warmup`, `cooldown`, `notes`, `scheduled_for` and `pool_length_m` may be `null` or left out.
         - A step of a run or a ride may carry `"pace_s_per_km": [fast, slow]`, for example `[290, 310]`, instead of `zone`.
+          Add `"pace_metric": "average"` to alert on the step's average pace instead of the current pace (steadier with GPS), or `"current"`. Left out, the athlete's setting in the app decides.
         - A strength set is one `open` work step with the exercise, reps and weight in its label ("Squat 5 x 60 kg"), then a timed recovery.
         - For a race, a run or a ride may be `"pacer": {"distance_m": 10000, "time_s": 3000}` with `"blocks": []` and no `warmup` or `cooldown`.
         - `id` is the file name without `.json`: letters, digits, hyphens. Give every plan a new one.

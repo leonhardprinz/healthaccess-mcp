@@ -36,6 +36,9 @@ pub const PACER_SPORTS: [&str; 2] = ["run", "cycle"];
 pub const PACE_SPORTS: [&str; 4] = ["run", "indoor_run", "cycle", "indoor_cycle"];
 /// Fastest and slowest pace an alert may name, in seconds per km (120 km/h and 2 km/h).
 pub const PACE_LIMITS_S_PER_KM: (f64, f64) = (30.0, 1800.0);
+/// How the Watch measures pace for a pace alert (WorkoutKit's `WorkoutAlertMetric`):
+/// `current` is the live pace, `average` the step's average pace so far.
+pub const PACE_METRICS: [&str; 2] = ["current", "average"];
 /// Maximum label length shown on the Watch.
 pub const MAX_LABEL_CHARS: usize = 40;
 /// Maximum plan name length (same Watch constraint).
@@ -109,6 +112,11 @@ pub struct PlanStep {
     /// 5:10 per km. Run and cycle only; a step has one alert, a zone or a pace.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pace_s_per_km: Option<Vec<f64>>,
+    /// How the Watch measures pace for that alert: `current` (the live pace) or `average`
+    /// (the step's average so far, steadier with GPS). Only with `pace_s_per_km`. Left out,
+    /// the app's setting decides (Settings → Sessions → Pace alerts, current unless changed).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pace_metric: Option<String>,
     #[serde(default)]
     pub label: Option<String>,
 }
@@ -169,6 +177,11 @@ impl PlanStep {
         }
     }
 
+    /// `true` when the step's pace alert uses the average pace (`pace_metric: "average"`).
+    pub fn pace_is_average(&self) -> bool {
+        self.pace_metric.as_deref() == Some("average")
+    }
+
     /// `true` when the step is a recovery step.
     pub fn is_recovery(&self) -> bool {
         self.kind.as_deref() == Some("recovery")
@@ -193,6 +206,9 @@ impl PlanStep {
                 crate::util::fmt_pace(fast),
                 crate::util::fmt_pace(slow)
             ));
+            if self.pace_is_average() {
+                s.push_str(" avg");
+            }
         }
         if let Some(l) = &self.label {
             s.push_str(&format!(" \"{l}\""));
@@ -249,6 +265,17 @@ fn check_step(prefix: &str, step: &PlanStep, problems: &mut Vec<String>) {
         if step.zone.is_some() {
             problems.push(format!(
                 "{prefix}: a step has one alert on the Watch: zone or pace_s_per_km, not both"
+            ));
+        }
+    }
+    if let Some(metric) = &step.pace_metric {
+        if !PACE_METRICS.contains(&metric.as_str()) {
+            problems.push(format!(
+                "{prefix}: pace_metric must be current or average, got {metric:?}"
+            ));
+        } else if step.pace_s_per_km.is_none() {
+            problems.push(format!(
+                "{prefix}: pace_metric goes with pace_s_per_km; this step has no pace alert"
             ));
         }
     }
@@ -700,6 +727,61 @@ mod sport_tests {
         assert!(plain["blocks"][0]["steps"][0]
             .get("pace_s_per_km")
             .is_none());
+    }
+
+    fn paced_with_metric(pace: Option<serde_json::Value>, metric: &str) -> Plan {
+        let mut step = serde_json::json!({"goal": {"type": "distance_m", "value": 1000}, "pace_metric": metric, "label": "1k"});
+        if let Some(p) = pace {
+            step["pace_s_per_km"] = p;
+        }
+        serde_json::from_value(serde_json::json!({
+            "name": "6x1k", "sport": "run",
+            "blocks": [{"repeat": 6, "steps": [step, {"kind": "recovery", "goal": {"type": "time_s", "value": 90}}]}]
+        }))
+        .unwrap()
+    }
+
+    #[test]
+    fn pace_metric_picks_average_or_current_pace_for_the_alert() {
+        let avg = paced_with_metric(Some(serde_json::json!([290, 310])), "average");
+        avg.validate().unwrap();
+        let step = &avg.blocks[0].steps[0];
+        assert!(step.pace_is_average());
+        assert_eq!(step.describe(), "1000 m @4:50-5:10/km avg \"1k\"");
+        // kept when the plan is written back
+        let back = serde_json::to_value(&avg).unwrap();
+        assert_eq!(back["blocks"][0]["steps"][0]["pace_metric"], "average");
+
+        let cur = paced_with_metric(Some(serde_json::json!([290, 310])), "current");
+        cur.validate().unwrap();
+        assert!(!cur.blocks[0].steps[0].pace_is_average());
+        assert_eq!(
+            cur.blocks[0].steps[0].describe(),
+            "1000 m @4:50-5:10/km \"1k\""
+        );
+
+        let wrong = paced_with_metric(Some(serde_json::json!([290, 310])), "rolling")
+            .validate()
+            .unwrap_err()
+            .to_string();
+        assert!(
+            wrong.contains("pace_metric must be current or average"),
+            "{wrong}"
+        );
+        let alone = paced_with_metric(None, "average")
+            .validate()
+            .unwrap_err()
+            .to_string();
+        assert!(
+            alone.contains("pace_metric goes with pace_s_per_km"),
+            "{alone}"
+        );
+
+        // a plan without the field stays without it, so older plans and apps see no change
+        let plain = paced("run", serde_json::json!([290, 310]), None);
+        assert!(!plain.blocks[0].steps[0].pace_is_average());
+        let plain = serde_json::to_value(&plain).unwrap();
+        assert!(plain["blocks"][0]["steps"][0].get("pace_metric").is_none());
     }
 
     fn pacer(sport: &str) -> Plan {
