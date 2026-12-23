@@ -428,16 +428,22 @@ the app ships v0.4 these tools answer with a `note` and no data.
                                 "stand_hours": {"goal": 12, "actual": 13}, "move_mode": "active_energy"},
                       "steps": 9412, "physical_effort_avg_met": 2.4, "...": "..."},
          "heart": {"resting_hr": 54, "hrv_sdnn_ms": 58.3, "vo2max": 44.1, "hr": {"min": 47, "avg": 72, "max": 162, "samples": 1184}, "...": "..."},
-         "sleep": {"asleep_s": 26160, "in_bed_s": 28137, "deep_s": 4980, "...": "..."},
+         "sleep": {"asleep_s": 26160, "in_bed_s": 28137, "deep_s": 4980,
+                   "stages": [{"stage": "in_bed", "start": "2026-05-13T20:58:12Z", "end": "2026-05-14T04:47:09Z", "source": "iPhone"},
+                              {"stage": "awake", "start": "2026-05-13T20:58:12Z", "end": "2026-05-13T21:03:12Z", "source": "Apple Watch"},
+                              {"stage": "core", "start": "2026-05-13T21:03:12Z", "end": "2026-05-13T21:28:12Z", "source": "Apple Watch"},
+                              "..."], "...": "..."},
          "body": {"mass_kg": 78.4}}}
 ```
 
-#### `get_days {from, to, groups?}` (read-only)
+#### `get_days {from, to, groups?, sleep_stages?}` (read-only)
 
 The day files with `from <= date <= to` (at most 366 days), oldest first. `groups`
 reduces every day to the named groups (plus `date` and `groups`), so one call follows
 sleep or resting heart rate over a month. `groups_available` lists every group seen in
-the range.
+the range. Each night's stage intervals (`sleep.stages`, 30 to 60 a night) are left out
+unless `sleep_stages` is true; `sleep_stages_left_out` then says for how many days.
+`get_day` always has them.
 
 ```json
 {"name": "get_days", "arguments": {"from": "2026-05-01", "to": "2026-05-17", "groups": ["heart", "sleep"]}}

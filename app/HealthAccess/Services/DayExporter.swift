@@ -288,6 +288,12 @@ struct DayContext: Sendable {
             ["start": HealthAccessJSON.string($0.start), "end": HealthAccessJSON.string($0.end), "source": night.sourceName]
         }
         g["sessions"] = sessions
+        // Every recorded interval, so a client can answer "when was the first REM?" (issue #1).
+        let stages: [JSONObject] = night.intervals.map {
+            ["stage": SleepNights.stageName($0.value), "start": HealthAccessJSON.string($0.start),
+             "end": HealthAccessJSON.string($0.end), "source": $0.sourceName]
+        }
+        g["stages"] = stages
         g["wrist_temperature_c"] = JSONBuilder.value(await latest("AppleSleepingWristTemperature"))
         // Respiratory rate and SpO2 inside the sleep sessions.
         if let first = sessions.first?["start"] as? String, let last = sessions.last?["end"] as? String,

@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		01764B0EFE1DD1FEFBA8B857 /* SleepStageTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD73C5E4412C6C821E3EF8FF /* SleepStageTests.swift */; };
 		09DF264DD0B28DD66FD4078C /* HealthUnits.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2624D220B0357EFD46631762 /* HealthUnits.swift */; };
 		0D848165DFEB465C0FC7CC1D /* ClientStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = DBD61154A9AE1AD1060EFB0C /* ClientStore.swift */; };
 		0FA42C354932B7B2CF79A96C /* TelemetryConfig.plist in Resources */ = {isa = PBXBuildFile; fileRef = EFE5E2A46E6E94DA39767AB3 /* TelemetryConfig.plist */; };
@@ -203,6 +204,7 @@
 		F94BFF2638759E6B2ABEAAF6 /* CloudMirror.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CloudMirror.swift; sourceTree = "<group>"; };
 		FA89F4F3117E795527A0455F /* DayLatestTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DayLatestTests.swift; sourceTree = "<group>"; };
 		FC1AB6828C52C04AD0E2DB4F /* IBMPlexSansCondensed-Bold.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "IBMPlexSansCondensed-Bold.ttf"; sourceTree = "<group>"; };
+		FD73C5E4412C6C821E3EF8FF /* SleepStageTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SleepStageTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -314,6 +316,7 @@
 				FA89F4F3117E795527A0455F /* DayLatestTests.swift */,
 				EC62B01500A29C853B1CB823 /* DeadlineTests.swift */,
 				93E7581397C82A0D1FEA40E3 /* MoreCloudTests.swift */,
+				FD73C5E4412C6C821E3EF8FF /* SleepStageTests.swift */,
 				9A392F4395182C091F5F5489 /* TwoDrivesTests.swift */,
 				8E1855A5688FF9FB9E917CC8 /* WatchAlertTests.swift */,
 				D6EB7892D7BB2CFDF324176C /* WatchTidyTests.swift */,
@@ -504,6 +507,7 @@
 				5628CF1EEB5BDBB5947C8168 /* DayLatestTests.swift in Sources */,
 				1473044C2F0E0146C95D1950 /* DeadlineTests.swift in Sources */,
 				892FB48A8ED302149B477870 /* MoreCloudTests.swift in Sources */,
+				01764B0EFE1DD1FEFBA8B857 /* SleepStageTests.swift in Sources */,
 				3C94723BB76300A1D3D9F813 /* TwoDrivesTests.swift in Sources */,
 				CECEAB973A01254916155A60 /* WatchAlertTests.swift in Sources */,
 				1165D5C9275F659413233A91 /* WatchTidyTests.swift in Sources */,

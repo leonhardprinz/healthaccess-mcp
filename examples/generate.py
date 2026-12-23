@@ -406,6 +406,24 @@ def check_workout(w: dict, *, steps: int, laps: int, distance, series_about: int
 
 SYNC_AT = "2026-05-14T06:03:17Z"  # 08:03 local: the phone was unlocked, the app exported
 
+# One night as the Watch records it (issue #1): stage intervals back to back from 20:58:12 to 04:47:09 UTC, adding up
+# to core_s, deep_s, rem_s and awake_s below, plus the iPhone's time in bed over the same span.
+NIGHT_STAGES = [("awake", 300), ("core", 1500), ("deep", 1800), ("core", 1200), ("rem", 900), ("core", 1800),
+                ("deep", 1680), ("core", 1500), ("rem", 1500), ("awake", 240), ("core", 1920), ("deep", 1500),
+                ("core", 1800), ("rem", 1800), ("awake", 420), ("core", 2100), ("rem", 1560), ("core", 1800),
+                ("awake", 517), ("core", 1800), ("awake", 500)]
+
+
+def night_stages(start: datetime) -> list[dict]:
+    out = []
+    t = start
+    for stage, secs in NIGHT_STAGES:
+        out.append({"stage": stage, "start": iso(t), "end": iso(t + timedelta(seconds=secs)), "source": SOURCE})
+        t += timedelta(seconds=secs)
+    in_bed = {"stage": "in_bed", "start": iso(start), "end": iso(t), "source": "iPhone"}
+    return [in_bed] + out
+
+
 DAY = {
     "_comment": "format per export-coverage.md v0.4, example",
     "schema": "healthaccess.day.v1",
@@ -464,7 +482,8 @@ DAY = {
         "rem_s": 5760,
         "awake_s": 1977,
         "sessions": [{"start": "2026-05-13T20:58:12Z", "end": "2026-05-14T04:47:09Z", "source": SOURCE}],
-        "wrist_temperature_delta_c": -0.12,
+        "stages": night_stages(utc(2026, 5, 13, 20, 58, 12)),
+        "wrist_temperature_c": 35.42,
         "respiratory_rate_sleep": 14.6,
         "spo2_sleep": 96.8,
     },

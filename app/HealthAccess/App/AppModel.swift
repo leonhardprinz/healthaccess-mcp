@@ -363,7 +363,7 @@ final class AppModel {
         await autoPutOnWatchIfOn()
         await syncIfDue(trigger: .foreground)
         queueSleepRewriteOnce()
-        queueLatestRewriteOnce()
+        queueDayFiles115Once()
         kickBacklog()
     }
 
@@ -377,13 +377,14 @@ final class AppModel {
     }
 
     /// 1.1.5 reads the newest sample for the day's "latest" values (resting and walking heart rate, VO2 max and the
-    /// others DayExporter.latest reads); earlier versions took the oldest one (issue #2). Every day file the folder has
-    /// is checked once more, history imports included; only the ones whose values change are written.
-    private func queueLatestRewriteOnce() {
-        guard !settings.latestByNewest else { return }
-        settings.latestByNewest = true
+    /// others DayExporter.latest reads; earlier versions took the oldest one, issue #2) and writes every sleep stage
+    /// interval (issue #1). Every day file the folder has is checked once more, history imports included; only the
+    /// ones whose content changes are written.
+    private func queueDayFiles115Once() {
+        guard !settings.dayFiles115 else { return }
+        settings.dayFiles115 = true
         guard let days = queueDayRewrite(maxDays: nil) else { return }
-        log("day files now keep the newest resting heart rate, VO2 max and other latest values: \(days.count) day files are checked again", .sync)
+        log("day files now keep the newest resting heart rate, VO2 max and other latest values, and every sleep stage: \(days.count) day files are checked again", .sync)
     }
 
     /// Queues the day files already written for another pass, newest first, and returns the days queued.

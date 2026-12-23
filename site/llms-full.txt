@@ -263,10 +263,17 @@ From v0.4 the app writes `days/<yyyy-MM-dd>.json` (schema `healthaccess.day.v1`)
   "sleep": {
     "asleep_s": 26160,
     "deep_s": 4980,
-    "rem_s": 5760
+    "rem_s": 5760,
+    "stages": [
+      {"stage": "in_bed", "start": "2026-05-13T20:58:12Z", "end": "2026-05-14T04:47:09Z", "source": "iPhone"},
+      {"stage": "awake", "start": "2026-05-13T20:58:12Z", "end": "2026-05-13T21:03:12Z", "source": "Apple Watch"},
+      {"stage": "core", "start": "2026-05-13T21:03:12Z", "end": "2026-05-13T21:28:12Z", "source": "Apple Watch"}
+    ]
   }
 }
 ```
+
+`sleep.stages` (app 1.1.5) lists every interval Health recorded for the night, oldest first, with stage `in_bed`, `asleep`, `awake`, `core`, `deep` or `rem`: the stages from the source the totals come from, time in bed from whichever source recorded it. Gaps stay gaps.
 
 `catalog.json` lists every HealthKit type the app knows with `has_data`, `samples_90d`, `first`, `last` and `exported_in` (`workouts`, `days`, `ecg`, `profile` or `none`), so `healthaccess doctor` can report a type with data that was exported nowhere. `profile.json` carries `age`, `birth_year`, `biological_sex`, `blood_type`, `wheelchair_use`, `activity_move_mode`, `fitzpatrick_skin_type`.
 
@@ -295,7 +302,7 @@ All results are JSON text. Domain errors (unknown id, failed validation) come ba
 - `get_vitals {days?=30}` (read-only). The vitals files of the last N days, oldest first, with `latest` and simple `averages`. Empty with a note until the app has written vitals.
 - `training_summary {weeks?=8}` (read-only). One entry per ISO week ending in the current week, empty weeks included: `sessions`, `duration_s`, `distance_m`, duration-weighted `avg_hr`, `z12_pct` (share of time in zones 1 and 2), `mean_effort` over rated sessions, `rated_sessions`, `cardiac_cost` (mean over swims), `by_sport`. Plus `cardiac_cost_trend` (one point per swim) and `notes` stating the heuristics. Cardiac cost = avg HR x best freestyle 100 m pace (s) / 60 = heart beats per 100 m; lower is better; compare sessions of similar structure.
 - `get_day {date}` (read-only). `days/<date>.json`: everything Health holds for one day, in groups (`activity`, `heart`, `respiratory`, `sleep`, `body`, `blood`, `mobility`, `hearing`, `nutrition`, `mind`, `symptoms`, `cycle`, `medications`, `hygiene`, `uv`, `wheelchair`, `audiogram`, `vision`). Returns `{file, day}`.
-- `get_days {from, to, groups?}` (read-only). The day files in a range (at most 366 days), oldest first. `groups` reduces every day to the named groups.
+- `get_days {from, to, groups?, sleep_stages?}` (read-only). The day files in a range (at most 366 days), oldest first. `groups` reduces every day to the named groups. Each night's stage intervals (`sleep.stages`) are left out unless `sleep_stages` is true.
 - `get_catalog {}` (read-only). `catalog.json` as the app wrote it (every Health type, whether it has data, where it was exported) plus a coverage check.
 - `get_profile {}` (read-only). `profile.json`: `age`, `birth_year`, `biological_sex`, `blood_type`, `wheelchair_use`, `activity_move_mode`, `fitzpatrick_skin_type`.
 - `list_ecgs {}` (read-only). Every `ecg/<timestamp>.json`, newest first, with classification, average heart rate and the summary as written.

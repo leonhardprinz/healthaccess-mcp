@@ -27,6 +27,19 @@ enum SleepNights {
         static let asleep: Set<Int> = [asleepUnspecified, asleepCore, asleepDeep, asleepREM]
     }
 
+    /// The name a stage has in the day file's `sleep.stages`.
+    static func stageName(_ value: Int) -> String {
+        switch value {
+        case Value.inBed: return "in_bed"
+        case Value.asleepUnspecified: return "asleep"
+        case Value.awake: return "awake"
+        case Value.asleepCore: return "core"
+        case Value.asleepDeep: return "deep"
+        case Value.asleepREM: return "rem"
+        default: return "unknown"
+        }
+    }
+
     struct Sample: Sendable, Equatable {
         let source: String       // bundle identifier
         let sourceName: String
@@ -50,8 +63,17 @@ enum SleepNights {
         let sessions: [Session]
         /// Seconds in bed, from the source that recorded the most of it; nil when nobody recorded it.
         let inBedS: Int?
+        /// The in-bed samples of that source when it is another one than `sourceName`'s (the iPhone's time in bed next
+        /// to the Watch's stages). Empty when the chosen source recorded time in bed itself, or nobody did.
+        var inBed: [Sample] = []
 
         var samples: [Sample] { sessions.flatMap(\.samples) }
+
+        /// Every interval of the night as Health recorded it, oldest first: the chosen source's stages, plus time in bed
+        /// from another source. Gaps stay gaps and in-bed records stay apart from stages (issue #1).
+        var intervals: [Sample] {
+            (samples + inBed).sorted { ($0.start, $0.value, $0.end) < ($1.start, $1.value, $1.end) }
+        }
 
         func seconds(_ values: Set<Int>) -> Int {
             Int(samples.filter { values.contains($0.value) }.reduce(0) { $0 + $1.seconds }.rounded())
@@ -94,6 +116,7 @@ enum SleepNights {
         let inBedSource = most([Value.inBed])
         guard let best = most(Value.asleep) ?? inBedSource, let chosen = kept[best] else { return nil }
         let inBed = inBedSource.map { Int(total($0, [Value.inBed]).rounded()) }
-        return Night(sourceName: chosen.first?.samples.first?.sourceName ?? best, sessions: chosen, inBedS: inBed)
+        let otherInBed = inBedSource.flatMap { $0 == best ? nil : kept[$0] }?.flatMap(\.samples).filter { $0.value == Value.inBed } ?? []
+        return Night(sourceName: chosen.first?.samples.first?.sourceName ?? best, sessions: chosen, inBedS: inBed, inBed: otherInBed)
     }
 }

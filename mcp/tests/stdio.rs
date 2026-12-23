@@ -578,7 +578,9 @@ fn days_catalog_profile_and_ecg_tools() {
             json!({"schema": "healthaccess.day.v1", "date": date,
                    "activity": {"rings": {"move_kcal": {"goal": 600, "actual": 650}}, "steps": 8000, "physical_effort_avg_met": 2.1},
                    "heart": {"resting_hr": rhr, "hrv_sdnn_ms": 41.5},
-                   "sleep": {"asleep_s": 25000},
+                   "sleep": {"asleep_s": 25000, "wrist_temperature_delta_c": 35.1,
+                             "stages": [{"stage": "core", "start": "2026-10-23T22:00:00Z", "end": "2026-10-23T22:30:00Z", "source": "Watch"},
+                                        {"stage": "rem", "start": "2026-10-23T22:30:00Z", "end": "2026-10-23T22:45:00Z", "source": "Watch"}]},
                    "mind": {"mindful_minutes": 5}})
             .to_string(),
         )
@@ -589,6 +591,13 @@ fn days_catalog_profile_and_ecg_tools() {
     assert_eq!(day["file"], "days/2026-10-24.json");
     assert_eq!(day["day"]["heart"]["resting_hr"], 61);
     assert_eq!(day["day"]["mind"]["mindful_minutes"], 5);
+    // every stage interval of the night (issue #1), and the wrist temperature under the name the app writes
+    assert_eq!(day["day"]["sleep"]["stages"][1]["stage"], "rem");
+    assert_eq!(
+        day["day"]["sleep"]["stages"][1]["start"],
+        "2026-10-23T22:30:00Z"
+    );
+    assert_eq!(day["day"]["sleep"]["wrist_temperature_c"], 35.1);
     assert_eq!(
         day["day"]["groups"],
         json!(["activity", "heart", "sleep", "mind"])
@@ -612,6 +621,23 @@ fn days_catalog_profile_and_ecg_tools() {
         "filtered out: {days}"
     );
     assert_eq!(days["days"][1]["sleep"]["asleep_s"], 25000);
+    // a range leaves the stage intervals out unless asked
+    assert!(days["days"][1]["sleep"].get("stages").is_none(), "{days}");
+    assert!(days["sleep_stages_left_out"]
+        .as_str()
+        .unwrap()
+        .contains("2 day(s)"));
+    let (err, with_stages) = s.tool_text(
+        60,
+        "get_days",
+        json!({"from": "2026-10-20", "to": "2026-10-25", "groups": ["sleep"], "sleep_stages": true}),
+    );
+    assert!(!err, "{with_stages}");
+    assert_eq!(
+        with_stages["days"][0]["sleep"]["stages"][0]["stage"],
+        "core"
+    );
+    assert!(with_stages["sleep_stages_left_out"].is_null());
     let (err, bad) = s.tool_text(
         6,
         "get_days",

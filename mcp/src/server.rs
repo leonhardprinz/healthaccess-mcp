@@ -188,6 +188,10 @@ pub struct GetDaysParams {
     /// Groups to keep, e.g. ["heart", "sleep"]. Default: every group a day has.
     #[serde(default)]
     pub groups: Option<Vec<String>>,
+    /// Keep `sleep.stages`, every recorded stage interval of each night (about 30 to 60 per night). Default false,
+    /// to keep long ranges small; `get_day` always has them.
+    #[serde(default)]
+    pub sleep_stages: Option<bool>,
 }
 
 /// Arguments of `rate_workout`.
@@ -436,6 +440,15 @@ fn day_json(day: &Day, groups: Option<&[String]>) -> Value {
         obj.insert("groups".to_string(), json!(present));
     }
     doc
+}
+
+/// Removes `sleep.stages` from day rows and returns how many rows had them.
+fn drop_sleep_stages(rows: &mut [Value]) -> usize {
+    rows.iter_mut()
+        .filter_map(|row| row.get_mut("sleep").and_then(Value::as_object_mut))
+        .map(|sleep| sleep.remove("stages").is_some())
+        .filter(|&removed| removed)
+        .count()
 }
 
 /// `get_workout` output: the workout plus derived extras.
@@ -770,11 +783,19 @@ impl HealthAccessServer {
                 }
             }
         }
-        let rows: Vec<Value> = days.iter().map(|d| day_json(d, groups)).collect();
+        let mut rows: Vec<Value> = days.iter().map(|d| day_json(d, groups)).collect();
+        let stages_left_out = if p.sleep_stages.unwrap_or(false) {
+            0
+        } else {
+            drop_sleep_stages(&mut rows)
+        };
         Ok(json!({
             "from": from, "to": to, "count": rows.len(),
             "groups": groups, "groups_available": available,
             "days": rows,
+            "sleep_stages_left_out": (stages_left_out > 0).then(|| format!(
+                "sleep.stages left out of {stages_left_out} day(s); pass sleep_stages true, or get_day for one night"
+            )),
             "note": if rows.is_empty() { Some("no days/<date>.json in this range; the app writes them from v0.4 on") } else { None },
         }))
     }
@@ -875,7 +896,7 @@ impl HealthAccessServer {
 
     #[tool(
         name = "get_day",
-        description = "Everything Health holds for one day, in groups: activity (rings, steps, distances, energy, physical effort), heart (resting, HRV, VO2max, events), respiratory, sleep, body, blood, mobility, hearing, nutrition, mind, symptoms, cycle, medications, hygiene, uv, wheelchair, audiogram, vision. Only groups with data are present.",
+        description = "Everything Health holds for one day, in groups: activity (rings, steps, distances, energy, physical effort), heart (resting, HRV, VO2max, events), respiratory, sleep (totals, sessions and every stage interval with its start and end), body, blood, mobility, hearing, nutrition, mind, symptoms, cycle, medications, hygiene, uv, wheelchair, audiogram, vision. Only groups with data are present.",
         annotations(title = "Get day", read_only_hint = true, idempotent_hint = true)
     )]
     fn get_day(
@@ -887,7 +908,7 @@ impl HealthAccessServer {
 
     #[tool(
         name = "get_days",
-        description = "The day files of a date range (at most 366 days), oldest first, optionally reduced to the groups you name, so you can follow sleep, resting heart rate or rings over time in one call.",
+        description = "The day files of a date range (at most 366 days), oldest first, optionally reduced to the groups you name, so you can follow sleep, resting heart rate or rings over time in one call. Each night's stage intervals (sleep.stages) are left out unless you pass sleep_stages true; get_day always has them.",
         annotations(title = "Get days", read_only_hint = true, idempotent_hint = true)
     )]
     fn get_days(

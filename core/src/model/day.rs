@@ -193,8 +193,13 @@ pub struct Sleep {
     pub awake_s: Option<f64>,
     #[serde(default)]
     pub sessions: Option<Value>,
-    #[serde(default)]
-    pub wrist_temperature_delta_c: Option<f64>,
+    /// Every recorded interval of the night, oldest first: `{stage, start, end, source}` with stage `in_bed`,
+    /// `asleep`, `awake`, `core`, `deep` or `rem` (app 1.1.5). Absent in older files.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stages: Option<Value>,
+    /// The app writes Apple's sleeping wrist temperature as measured, in °C; examples before 1.1.5 called it a delta.
+    #[serde(default, alias = "wrist_temperature_delta_c")]
+    pub wrist_temperature_c: Option<f64>,
     #[serde(default)]
     pub respiratory_rate_sleep: Option<f64>,
     #[serde(default)]
@@ -405,6 +410,31 @@ mod tests {
             120
         );
         assert!(back.get("mobility").is_none(), "absent groups stay absent");
+    }
+
+    #[test]
+    fn sleep_stages_pass_through_and_the_old_wrist_name_still_reads() {
+        let text = serde_json::json!({
+            "schema": "healthaccess.day.v1", "date": "2026-10-24",
+            "sleep": {"asleep_s": 2700, "wrist_temperature_delta_c": 35.2,
+                      "stages": [{"stage": "in_bed", "start": "2026-10-23T22:00:00Z", "end": "2026-10-23T22:50:00Z", "source": "iPhone"},
+                                 {"stage": "core", "start": "2026-10-23T22:05:00Z", "end": "2026-10-23T22:35:00Z", "source": "Watch"},
+                                 {"stage": "rem", "start": "2026-10-23T22:35:00Z", "end": "2026-10-23T22:50:00Z", "source": "Watch"}]}
+        })
+        .to_string();
+        let day: Day = serde_json::from_str(&text).unwrap();
+        let sleep = day.sleep.as_ref().unwrap();
+        assert_eq!(sleep.wrist_temperature_c, Some(35.2));
+        assert_eq!(sleep.stages.as_ref().unwrap()[2]["stage"], "rem");
+        let back = serde_json::to_value(&day).unwrap();
+        assert_eq!(back["sleep"]["stages"].as_array().unwrap().len(), 3);
+        assert_eq!(back["sleep"]["wrist_temperature_c"], 35.2);
+        // a file from before 1.1.5 has no stages, and gets no empty key either
+        let old: Day =
+            serde_json::from_str(r#"{"date": "2026-10-24", "sleep": {"asleep_s": 2700}}"#).unwrap();
+        assert!(serde_json::to_value(&old).unwrap()["sleep"]
+            .get("stages")
+            .is_none());
     }
 
     #[test]
