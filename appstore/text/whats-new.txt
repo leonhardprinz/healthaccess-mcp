@@ -1,11 +1,3 @@
-Every sport of the Watch in plans: 83 instead of 12. Wheelchair, paddling, skiing, snowboarding, skating, yoga, pilates, dance, climbing, racket and field sports and more. Each gets what the Watch takes for it.
+Every sleep stage with its start and end in your day files, so your AI can see when the first deep sleep or REM came, not only the totals.
 
-Pace alerts can watch your average pace instead of the current one, so GPS jumps no longer make the Watch tap all the time. Choose Current or Average in the Import tab under Sync to Watch; a plan can also say which.
-
-Every Watch alert in plans: a heart-rate range in beats per minute, a pace target, power, a cycling power zone and cadence. Swim sets on a send-off, like 100 m on 2:00.
-
-One-goal workouts: a time, a distance or calories for the whole workout. Multisport: triathlon, duathlon and brick workouts that move from leg to leg.
-
-More of each workout in your folder: running form, ride speed, wheelchair pushes, and the distance of skiing, paddling and skating.
-
-Fixed: an indoor row with a distance goal could not go on the Watch.
+Fixed: in the day files, values like resting heart rate, walking heart rate, VO2 max and weight showed the day's first reading instead of the latest. After the update the app checks your day files once and corrects them, history imports included.

@@ -2,7 +2,7 @@
 
 Versions are one number for everything: the app's `MARKETING_VERSION`, the Rust crates and the npm packages (`scripts/bump-version.sh`). The app's build number counts up on its own. Dates are Europe/Ljubljana.
 
-## Unreleased (next 1.1.5)
+## 1.1.5 (app build 42, app and server), 2026-12-24: every sleep stage with its times, and day files keep the newest value
 
 ### New
 - **Every sleep stage with its start and end** ([issue #1](https://github.com/leonhardprinz/healthaccess-mcp/issues/1), asked for by javierbarroso22-dev). The day file's `sleep.stages` lists every interval Health recorded for the night, oldest first: `{"stage": "rem", "start": "…", "end": "…", "source": "Apple Watch"}`, with stage `in_bed`, `asleep`, `awake`, `core`, `deep` or `rem`. So an AI can answer "when was the first REM?" or "how long was the first deep block?" instead of only the totals. The stages come from the source the totals come from; time in bed comes from whichever source recorded it (the iPhone, next to the Watch's stages) and stays apart from the stages; gaps stay gaps. `get_day` has them; `get_days` leaves them out unless you pass `sleep_stages: true`, so long ranges stay small. The example day has a synthetic night.
