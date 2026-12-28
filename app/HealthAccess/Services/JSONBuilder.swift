@@ -32,6 +32,13 @@ enum JSONBuilder {
         return (x * factor).rounded() / factor
     }
 
+    /// `decimals` places, and below 1 as many more as `significant` digits need: 0.0000024 g stays 0.0000024 g.
+    static func round(_ x: Double, _ decimals: Int, significant: Int?) -> Double {
+        guard let significant, x != 0, abs(x) < 1, x.isFinite else { return round(x, decimals) }
+        let places = significant - 1 - Int(log10(abs(x)).rounded(.down))
+        return round(x, min(15, max(decimals, places)))
+    }
+
     /// True when every value of the object is `null` (the group then stays out of the file).
     static func isAllNull(_ object: JSONObject) -> Bool {
         object.values.allSatisfy { value in

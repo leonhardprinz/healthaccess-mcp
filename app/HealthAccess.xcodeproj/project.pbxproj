@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		00586DF39C7CBC61F8D7CD9B /* SmallAmountTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7C2E78B5C24AD65B24FD680E /* SmallAmountTests.swift */; };
 		01764B0EFE1DD1FEFBA8B857 /* SleepStageTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD73C5E4412C6C821E3EF8FF /* SleepStageTests.swift */; };
 		09DF264DD0B28DD66FD4078C /* HealthUnits.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2624D220B0357EFD46631762 /* HealthUnits.swift */; };
 		0D848165DFEB465C0FC7CC1D /* ClientStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = DBD61154A9AE1AD1060EFB0C /* ClientStore.swift */; };
@@ -159,6 +160,7 @@
 		792090BF1999A6A9AB4114AA /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
 		7B0F79CA3222D2D07BB46131 /* Deadline.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Deadline.swift; sourceTree = "<group>"; };
 		7B66EE6DCB12E131F7E78B40 /* OneDrive.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OneDrive.swift; sourceTree = "<group>"; };
+		7C2E78B5C24AD65B24FD680E /* SmallAmountTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SmallAmountTests.swift; sourceTree = "<group>"; };
 		7D9C6B352512E1055B60D1ED /* GoogleDrive.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GoogleDrive.swift; sourceTree = "<group>"; };
 		8116D1B473634809C7AD8EFF /* CloudConfig.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = CloudConfig.plist; sourceTree = "<group>"; };
 		82402C4D11C6CA667E00DEFE /* PCloudDrive.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PCloudDrive.swift; sourceTree = "<group>"; };
@@ -317,6 +319,7 @@
 				EC62B01500A29C853B1CB823 /* DeadlineTests.swift */,
 				93E7581397C82A0D1FEA40E3 /* MoreCloudTests.swift */,
 				FD73C5E4412C6C821E3EF8FF /* SleepStageTests.swift */,
+				7C2E78B5C24AD65B24FD680E /* SmallAmountTests.swift */,
 				9A392F4395182C091F5F5489 /* TwoDrivesTests.swift */,
 				8E1855A5688FF9FB9E917CC8 /* WatchAlertTests.swift */,
 				D6EB7892D7BB2CFDF324176C /* WatchTidyTests.swift */,
@@ -508,6 +511,7 @@
 				1473044C2F0E0146C95D1950 /* DeadlineTests.swift in Sources */,
 				892FB48A8ED302149B477870 /* MoreCloudTests.swift in Sources */,
 				01764B0EFE1DD1FEFBA8B857 /* SleepStageTests.swift in Sources */,
+				00586DF39C7CBC61F8D7CD9B /* SmallAmountTests.swift in Sources */,
 				3C94723BB76300A1D3D9F813 /* TwoDrivesTests.swift in Sources */,
 				CECEAB973A01254916155A60 /* WatchAlertTests.swift in Sources */,
 				1165D5C9275F659413233A91 /* WatchTidyTests.swift in Sources */,

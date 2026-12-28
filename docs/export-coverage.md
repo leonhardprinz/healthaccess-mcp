@@ -32,10 +32,10 @@ Groups, each present only when it has data; inside a present group, absent value
 - `respiratory`: `rate_avg`, `spo2` {avg, min}, `breathing_disturbances`, `sleep_apnea_events`, `fev1`, `fvc`, `peak_flow` if present.
 - `sleep`: `in_bed_s`, `asleep_s`, `core_s`, `deep_s`, `rem_s`, `awake_s`, `sessions` [{start, end, source}], `stages` [{stage, start, end, source}] (1.1.5: every recorded interval of the night, oldest first; stage is `in_bed`, `asleep`, `awake`, `core`, `deep` or `rem`; the stages come from the source the totals come from, time in bed from whichever source recorded it; gaps stay gaps), `wrist_temperature_c` (Apple's sleeping wrist temperature as measured; earlier docs said `wrist_temperature_delta_c`), `respiratory_rate_sleep`, `spo2_sleep`.
 - `body`: `mass_kg`, `fat_pct`, `lean_kg`, `bmi`, `waist_cm`, `height_cm`, `temperature_c`, `basal_body_temperature_c`.
-- `blood`: `pressure` [{sys, dia, at}], `glucose` [{mmol_l, at, meal_time}], `alcohol_pct`, `insulin` [{units, reason, at}].
+- `blood`: `pressure` [{sys, dia, at}], `glucose` [{mmol_l, at, meal_time}], `alcohol_pct`, `insulin` [{units, reason, at}]. `pressure` is `null` on a day without a reading, like the other values.
 - `mobility`: `walking_speed_mps`, `step_length_m`, `asymmetry_pct`, `double_support_pct`, `stair_ascent_mps`, `stair_descent_mps`, `steadiness_pct` + events, `six_minute_walk_m`, `falls`.
 - `hearing`: `environmental_exposure_db`, `headphone_exposure_db`, events.
-- `nutrition`: every `Dietary*` quantity that has a sample that day (energy, macros, water, caffeine, micronutrients), by identifier.
+- `nutrition`: every `Dietary*` quantity that has a sample that day (energy, macros, water, caffeine, micronutrients), by identifier, with its unit in the name (`dietary_protein_g`, `dietary_vitamin_b12_g`, `dietary_water_ml`, `dietary_energy_consumed_kcal`). Amounts in grams keep three decimals, and below 1 g three significant digits (1.1.6; before, everything under half a milligram was 0).
 - `mind`: `mindful_minutes`, `state_of_mind` [{at, kind, valence, labels, associations}], `assessments` [{kind: phq9|gad7, score, risk, at}].
 - `symptoms`: any of the 30+ symptom category types logged that day: [{type, severity, at}].
 - `cycle`: `menstrual_flow`, `cycle_start`, ovulation/pregnancy/progesterone test results, contraceptive, lactation, menopausal state, and the related symptom types. Present only when data exists. **Settings toggle "Include reproductive health data", default on**, off removes the group and the types from the read request.

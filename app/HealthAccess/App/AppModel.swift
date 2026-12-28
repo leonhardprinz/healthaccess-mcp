@@ -364,6 +364,7 @@ final class AppModel {
         await syncIfDue(trigger: .foreground)
         queueSleepRewriteOnce()
         queueDayFiles115Once()
+        queueDayFiles116Once()
         kickBacklog()
     }
 
@@ -385,6 +386,22 @@ final class AppModel {
         settings.dayFiles115 = true
         guard let days = queueDayRewrite(maxDays: nil) else { return }
         log("day files now keep the newest resting heart rate, VO2 max and other latest values, and every sleep stage: \(days.count) day files are checked again", .sync)
+    }
+
+    /// 1.1.6 keeps small amounts: earlier versions rounded vitamins and minerals to whole milligrams, so everything under
+    /// half a milligram was written as 0. Every day file is checked once more when Health has such a type; only the ones
+    /// whose content changes are written. Waits for a launch with the folder at hand.
+    private func queueDayFiles116Once() {
+        guard !settings.dayFiles116, let folder else { return }
+        settings.dayFiles116 = true
+        guard Self.hasSmallAmounts(CatalogBuilder.typesWithData(folder: folder)), let days = queueDayRewrite(maxDays: nil) else { return }
+        log("day files now keep small amounts such as vitamins: \(days.count) day files are checked again", .sync)
+    }
+
+    /// True when the catalog lists data for a type 1.1.6 writes with more digits, or when there is no catalog to ask.
+    nonisolated static func hasSmallAmounts(_ typesWithData: Set<String>?) -> Bool {
+        guard let typesWithData else { return true }
+        return !typesWithData.isDisjoint(with: HealthUnits.smallAmountTypes)
     }
 
     /// Queues the day files already written for another pass, newest first, and returns the days queued.

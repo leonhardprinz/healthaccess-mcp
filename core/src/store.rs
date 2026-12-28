@@ -844,6 +844,15 @@ impl Store {
 
     /// [`Store::vitals`] with an explicit "today" (the last day of the window).
     pub fn vitals_at(&self, days: u32, today: NaiveDate) -> Result<Vec<Vitals>> {
+        Ok(self.vitals_checked_at(days, today)?.0)
+    }
+
+    /// [`Store::vitals_at`], plus the day files that could not be read.
+    pub fn vitals_checked_at(
+        &self,
+        days: u32,
+        today: NaiveDate,
+    ) -> Result<(Vec<Vitals>, Vec<crate::UnreadableFile>)> {
         let cutoff = today - Duration::days(i64::from(days.max(1)) - 1);
         let mut by_date: BTreeMap<NaiveDate, Vitals> = BTreeMap::new();
         for path in json_files(&self.vitals_dir())? {
@@ -853,7 +862,8 @@ impl Store {
                 }
             }
         }
-        for day in self.days(cutoff, NaiveDate::MAX)? {
+        let (day_files, unreadable) = self.days_checked(cutoff, NaiveDate::MAX)?;
+        for day in day_files {
             let fresh = day.vitals();
             let merged = match by_date.remove(&day.date) {
                 Some(old) => Vitals {
@@ -871,7 +881,7 @@ impl Store {
             };
             by_date.insert(day.date, merged);
         }
-        Ok(by_date.into_values().collect())
+        Ok((by_date.into_values().collect(), unreadable))
     }
 
     // ------------------------------------------------------------ plans
@@ -990,7 +1000,12 @@ impl Store {
         let mut notes = Vec::new();
         let workouts = self.load_workouts_since(since, &mut notes)?;
         let to = derive::week_start(today) + Duration::days(6);
-        let days = self.days(first, to)?;
+        let (days, unreadable) = self.days_checked(first, to)?;
+        notes.extend(
+            unreadable
+                .iter()
+                .map(|u| format!("skipped {}: {}", u.file, u.error)),
+        );
         let effective = self.effective_bounds();
         let weeks_out =
             derive::weekly_summaries(&workouts, &days, weeks, today, &|w| self.zones(w));
@@ -1202,6 +1217,19 @@ impl Store {
             .iter()
             .map(|p| Self::check_json::<Day>(p, |d| Some(d.date.to_string()), |d| d.schema.clone()))
             .collect();
+        for path in json_files(&self.days_dir())? {
+            let Ok(day) = read_json::<Day>(&path) else {
+                continue; // in `days` above, with its error
+            };
+            let odd = day.untyped_groups();
+            if !odd.is_empty() {
+                warnings.push(format!(
+                    "days/{}: {} in a shape this build does not know; passed on as written, left out of vitals and summaries",
+                    file_name(&path),
+                    odd.join(", ")
+                ));
+            }
+        }
         let catalog = self
             .catalog_path()
             .is_file()

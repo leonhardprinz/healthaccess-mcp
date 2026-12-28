@@ -581,7 +581,7 @@ fn days_catalog_profile_and_ecg_tools() {
                    "sleep": {"asleep_s": 25000, "wrist_temperature_delta_c": 35.1,
                              "stages": [{"stage": "core", "start": "2026-10-23T22:00:00Z", "end": "2026-10-23T22:30:00Z", "source": "Watch"},
                                         {"stage": "rem", "start": "2026-10-23T22:30:00Z", "end": "2026-10-23T22:45:00Z", "source": "Watch"}]},
-                   "nutrition": {"dietary_magnesium_g": 0.033, "dietary_protein_g": 8.547},
+                   "nutrition": {"dietary_magnesium_g": 0.033, "dietary_protein_g": 8.547, "dietary_vitamin_b12_g": 0.0000024},
                    "mind": {"mindful_minutes": 5}})
             .to_string(),
         )
@@ -595,6 +595,7 @@ fn days_catalog_profile_and_ecg_tools() {
     // the decimals the app writes: one decimal turned 33 mg of magnesium into 0
     assert_eq!(day["day"]["nutrition"]["dietary_magnesium_g"], 0.033);
     assert_eq!(day["day"]["nutrition"]["dietary_protein_g"], 8.547);
+    assert_eq!(day["day"]["nutrition"]["dietary_vitamin_b12_g"], 0.0000024);
     // every stage interval of the night (issue #1), and the wrist temperature under the name the app writes
     assert_eq!(day["day"]["sleep"]["stages"][1]["stage"], "rem");
     assert_eq!(
@@ -632,6 +633,35 @@ fn days_catalog_profile_and_ecg_tools() {
     );
     assert!(!err, "{food}");
     assert_eq!(food["days"][0]["nutrition"]["dietary_magnesium_g"], 0.033);
+    assert!(food["unreadable"].is_null(), "{food}");
+
+    // a file that cannot be read (half synced) is named, not left out unsaid
+    let broken = tmp.path().join("days/2026-10-22.json");
+    std::fs::write(
+        &broken,
+        r#"{"schema": "healthaccess.day.v1", "date": "2026-1"#,
+    )
+    .unwrap();
+    let (err, some) = s.tool_text(
+        62,
+        "get_days",
+        json!({"from": "2026-10-20", "to": "2026-10-25"}),
+    );
+    assert!(!err, "{some}");
+    assert_eq!(some["count"], 2);
+    assert_eq!(some["unreadable"][0]["file"], "days/2026-10-22.json");
+    let (_, vitals) = s.tool_text(63, "get_vitals", json!({"days": 3650}));
+    assert_eq!(vitals["count"], 2);
+    assert_eq!(vitals["unreadable"][0]["file"], "days/2026-10-22.json");
+    let (_, summary) = s.tool_text(64, "training_summary", json!({"weeks": 60}));
+    assert!(
+        summary["notes"]
+            .to_string()
+            .contains("skipped days/2026-10-22.json"),
+        "{summary}"
+    );
+    std::fs::remove_file(&broken).unwrap();
+
     // a range leaves the stage intervals out unless asked
     assert!(days["days"][1]["sleep"].get("stages").is_none(), "{days}");
     assert!(days["sleep_stages_left_out"]

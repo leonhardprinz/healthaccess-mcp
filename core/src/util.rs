@@ -173,6 +173,36 @@ pub fn round_floats(value: &mut Value, decimals: i32) {
     }
 }
 
+/// Decimals [`round_as_written`] keeps for values of 1 and more: the most the app writes.
+const WRITTEN_DECIMALS: i32 = 3;
+/// Significant digits it keeps below 1: 2.4 micrograms of vitamin B12 is 0.0000024 g.
+const WRITTEN_DIGITS: i32 = 3;
+
+/// Decimals to round `value` to so that a small amount keeps its significant digits.
+fn written_decimals(value: f64) -> i32 {
+    let size = value.abs();
+    if size == 0.0 || size >= 1.0 || !size.is_finite() {
+        return WRITTEN_DECIMALS;
+    }
+    (WRITTEN_DIGITS - 1 - size.log10().floor() as i32).clamp(WRITTEN_DECIMALS, 15)
+}
+
+/// [`round_floats`] for what the app wrote (day and workout files): the app has rounded
+/// each value for its unit, so this drops float noise only, never a digit that carries a value.
+pub fn round_as_written(value: &mut Value) {
+    match value {
+        Value::Number(n) if n.is_f64() => {
+            if let Some(f) = n.as_f64() {
+                let decimals = written_decimals(f);
+                round_floats(value, decimals);
+            }
+        }
+        Value::Array(items) => items.iter_mut().for_each(round_as_written),
+        Value::Object(map) => map.values_mut().for_each(round_as_written),
+        _ => {}
+    }
+}
+
 /// Deserialize a JSON object of arbitrary values into a string map (HealthKit
 /// metadata arrives "stringified" but we stay lenient about numbers/bools).
 pub fn string_map<'de, D: Deserializer<'de>>(
@@ -271,6 +301,24 @@ mod tests {
             v,
             serde_json::json!({"a": 81, "b": 2166.4, "c": [1.3, 3], "d": 7})
         );
+    }
+
+    #[test]
+    fn rounding_as_written_keeps_small_amounts() {
+        // a day's food in grams, from vitamin B12 (2.4 micrograms) to protein, and a skin conductance in siemens
+        let written = serde_json::json!({"b12": 0.0000024, "folate": 0.0004, "thiamin": 0.00123, "magnesium": 0.033,
+            "protein": 8.547, "skin": 0.0000052, "valence": -0.25, "zero": 0.0, "steps": 9120.0, "n": 7});
+        let mut v = written.clone();
+        round_as_written(&mut v);
+        assert_eq!(
+            v,
+            serde_json::json!({"b12": 0.0000024, "folate": 0.0004, "thiamin": 0.00123, "magnesium": 0.033,
+                "protein": 8.547, "skin": 0.0000052, "valence": -0.25, "zero": 0, "steps": 9120, "n": 7})
+        );
+        // float noise still goes
+        let mut noisy = serde_json::json!([2166.41730098214, 0.30000000000000004, 0.999999999]);
+        round_as_written(&mut noisy);
+        assert_eq!(noisy, serde_json::json!([2166.417, 0.3, 1]));
     }
 
     #[test]

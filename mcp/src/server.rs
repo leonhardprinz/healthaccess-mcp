@@ -12,7 +12,7 @@ use healthaccess_core::handshake::{ClientInfo, Recorder};
 use healthaccess_core::model::plan::Plan;
 use healthaccess_core::model::{Day, Workout};
 use healthaccess_core::prompts::{self, PromptDef};
-use healthaccess_core::util::round_floats;
+use healthaccess_core::util::{round_as_written, round_floats};
 use healthaccess_core::{Error, Store};
 use rmcp::handler::server::router::tool::ToolRouter;
 use rmcp::handler::server::wrapper::Parameters;
@@ -428,8 +428,13 @@ fn parse_date(s: &str, what: &str) -> Result<NaiveDate, Error> {
         .map_err(|_| Error::Validation(vec![format!("{what} must be YYYY-MM-DD, got {s:?}")]))
 }
 
-/// The most decimals the app writes in a day file (nutrients, in grams).
-const DAY_DECIMALS: i32 = 3;
+/// The day files left out of an answer because they could not be read, `null` when there are
+/// none: the model can then say which days are missing instead of taking them for days without data.
+fn unreadable_out(
+    files: &[healthaccess_core::UnreadableFile],
+) -> Option<&[healthaccess_core::UnreadableFile]> {
+    (!files.is_empty()).then_some(files)
+}
 
 /// A day as JSON, reduced to `date`, `groups` and the requested groups.
 fn day_json(day: &Day, groups: Option<&[String]>) -> Value {
@@ -588,13 +593,23 @@ impl HealthAccessServer {
         Ok(folder)
     }
 
-    /// [`Self::run_rounded`] with one decimal, enough for every tool but the day files.
+    /// [`Self::run_rounded`] with one decimal: enough for lists, summaries and trends.
     fn run<T: Serialize>(
         &self,
         tool: &'static str,
         body: impl FnOnce() -> Result<T, Error>,
     ) -> Result<CallToolResult, ErrorData> {
-        self.run_rounded(tool, 1, body)
+        self.run_rounded(tool, |v| round_floats(v, 1), body)
+    }
+
+    /// [`Self::run_rounded`] for the tools that hand over a file of the app: every value keeps
+    /// the digits the app wrote, 33 mg of magnesium (0.033 g) and 2.4 micrograms of vitamin B12 included.
+    fn run_as_written<T: Serialize>(
+        &self,
+        tool: &'static str,
+        body: impl FnOnce() -> Result<T, Error>,
+    ) -> Result<CallToolResult, ErrorData> {
+        self.run_rounded(tool, round_as_written, body)
     }
 
     /// Run a tool body, time it, report to telemetry, and turn the outcome into
@@ -602,7 +617,7 @@ impl HealthAccessServer {
     fn run_rounded<T: Serialize>(
         &self,
         tool: &'static str,
-        decimals: i32,
+        round: impl FnOnce(&mut Value),
         body: impl FnOnce() -> Result<T, Error>,
     ) -> Result<CallToolResult, ErrorData> {
         let t0 = Instant::now();
@@ -627,7 +642,7 @@ impl HealthAccessServer {
             Ok(value) => {
                 let mut v = serde_json::to_value(value)
                     .map_err(|e| ErrorData::internal_error(e.to_string(), None))?;
-                round_floats(&mut v, decimals);
+                round(&mut v);
                 let text = serde_json::to_string_pretty(&v)
                     .map_err(|e| ErrorData::internal_error(e.to_string(), None))?;
                 Ok(CallToolResult::success(vec![ContentBlock::text(text)]))
@@ -741,7 +756,10 @@ impl HealthAccessServer {
     }
 
     fn vitals_out(&self, days: u32) -> Result<Value, Error> {
-        let vitals = self.folder()?.store.vitals(days)?;
+        let (vitals, unreadable) = self
+            .folder()?
+            .store
+            .vitals_checked_at(days, healthaccess_core::util::local_today())?;
         fn mean(values: impl Iterator<Item = Option<f64>>) -> Option<f64> {
             let v: Vec<f64> = values.flatten().collect();
             (!v.is_empty()).then(|| v.iter().sum::<f64>() / v.len() as f64)
@@ -759,6 +777,7 @@ impl HealthAccessServer {
             "latest": vitals.last(),
             "averages": averages,
             "vitals": vitals,
+            "unreadable": unreadable_out(&unreadable),
             "note": if vitals.is_empty() { Some("no vitals yet; the app writes days/<date>.json (and, before v0.4, vitals/<date>.json) once it has Health access") } else { None },
         }))
     }
@@ -787,7 +806,7 @@ impl HealthAccessServer {
             ]));
         }
         let groups = p.groups.as_deref().filter(|g| !g.is_empty());
-        let days = self.folder()?.store.days(from, to)?;
+        let (days, unreadable) = self.folder()?.store.days_checked(from, to)?;
         let mut available: Vec<String> = Vec::new();
         for d in &days {
             for g in d.groups() {
@@ -809,7 +828,8 @@ impl HealthAccessServer {
             "sleep_stages_left_out": (stages_left_out > 0).then(|| format!(
                 "sleep.stages left out of {stages_left_out} day(s); pass sleep_stages true, or get_day for one night"
             )),
-            "note": if rows.is_empty() { Some("no days/<date>.json in this range; the app writes them from v0.4 on") } else { None },
+            "unreadable": unreadable_out(&unreadable),
+            "note": if rows.is_empty() && unreadable.is_empty() { Some("no days/<date>.json in this range; the app writes them from v0.4 on") } else { None },
         }))
     }
 
@@ -872,7 +892,7 @@ impl HealthAccessServer {
         &self,
         Parameters(p): Parameters<GetWorkoutParams>,
     ) -> Result<CallToolResult, ErrorData> {
-        self.run("get_workout", || self.workout_out(&p))
+        self.run_as_written("get_workout", || self.workout_out(&p))
     }
 
     #[tool(
@@ -916,7 +936,7 @@ impl HealthAccessServer {
         &self,
         Parameters(p): Parameters<GetDayParams>,
     ) -> Result<CallToolResult, ErrorData> {
-        self.run_rounded("get_day", DAY_DECIMALS, || self.day_out(&p))
+        self.run_as_written("get_day", || self.day_out(&p))
     }
 
     #[tool(
@@ -928,7 +948,7 @@ impl HealthAccessServer {
         &self,
         Parameters(p): Parameters<GetDaysParams>,
     ) -> Result<CallToolResult, ErrorData> {
-        self.run_rounded("get_days", DAY_DECIMALS, || self.days_out(&p))
+        self.run_as_written("get_days", || self.days_out(&p))
     }
 
     #[tool(

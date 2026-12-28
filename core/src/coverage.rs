@@ -239,6 +239,13 @@ fn num_key(v: &Value, keys: &[&str]) -> Option<f64> {
     keys.iter().find_map(|k| v.get(*k)).and_then(Value::as_f64)
 }
 
+/// A file of the folder that could not be read, and why.
+#[derive(Debug, Clone, Serialize, PartialEq)]
+pub struct UnreadableFile {
+    pub file: String,
+    pub error: String,
+}
+
 impl Store {
     /// `days/`.
     pub fn days_dir(&self) -> PathBuf {
@@ -275,21 +282,39 @@ impl Store {
     }
 
     /// Every day file with `from <= date <= to`, oldest first. Files that do not
-    /// parse are skipped (`doctor` reports them).
+    /// parse are skipped; [`Store::days_checked`] names them.
     pub fn days(&self, from: NaiveDate, to: NaiveDate) -> Result<Vec<Day>> {
+        Ok(self.days_checked(from, to)?.0)
+    }
+
+    /// [`Store::days`], plus the files in the range that could not be read (half synced or
+    /// broken), so a caller can say which days are missing instead of leaving them out unsaid.
+    pub fn days_checked(
+        &self,
+        from: NaiveDate,
+        to: NaiveDate,
+    ) -> Result<(Vec<Day>, Vec<UnreadableFile>)> {
         let mut out = Vec::new();
+        let mut unreadable = Vec::new();
         for path in json_files(&self.days_dir())? {
             let Some(date) = date_of(&path) else { continue };
             if date < from || date > to {
                 continue;
             }
-            if let Ok(mut d) = read_json::<Day>(&path) {
-                d.date = date;
-                out.push(d);
+            match read_json::<Day>(&path) {
+                Ok(mut d) => {
+                    d.date = date;
+                    out.push(d);
+                }
+                Err(e) => unreadable.push(UnreadableFile {
+                    file: format!("days/{}", file_name(&path)),
+                    error: e.to_string(),
+                }),
             }
         }
         out.sort_by_key(|d| d.date);
-        Ok(out)
+        unreadable.sort_by(|a, b| a.file.cmp(&b.file));
+        Ok((out, unreadable))
     }
 
     /// `true` when the app has written at least one day file.

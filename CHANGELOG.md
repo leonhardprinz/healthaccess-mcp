@@ -2,6 +2,15 @@
 
 Versions are one number for everything: the app's `MARKETING_VERSION`, the Rust crates and the npm packages (`scripts/bump-version.sh`). The app's build number counts up on its own. Dates are Europe/Ljubljana.
 
+## Unreleased (next 1.1.6)
+
+### Fixed
+- **Days with food, glucose, insulin or drinks but no blood pressure reading load again** ([pull request #6](https://github.com/leonhardprinz/healthaccess-mcp/pull/6) by carles-ph). The app writes `"pressure": null` on those days, and the server rejected it: `get_day` failed, and `get_days` left the day out without a word.
+- **`get_day` and `get_days` keep small nutrient amounts** ([pull request #7](https://github.com/leonhardprinz/healthaccess-mcp/pull/7) by carles-ph). One decimal turned 33 mg of magnesium (0.033 g) into 0. The command line's `day` and `days`, and `get_workout`, keep the digits of the file too.
+- **The app writes amounts under half a milligram.** It rounded grams to three decimals, so vitamin B12, folate, vitamin D, iodine and others were 0 in the file, and 1.2 mg of thiamin was 1 mg. Below 1 g the file now keeps three significant digits; names and units stay the same. Skin conductance and blood alcohol had the same fault. Once after the update, a phone that has such data checks its day files again and rewrites the ones that change.
+- **One odd value no longer costs a day.** A group in a shape the server does not know is passed on as the app wrote it, and the rest of the day loads. `doctor` names the group.
+- **Missing days are named.** A day file that cannot be read, for example half synced, used to be left out silently. `get_days` and `get_vitals` now list it under `unreadable`, and `training_summary` says so in its notes.
+
 ## 1.1.5 (app build 42, app and server), 2026-12-24: every sleep stage with its times, and day files keep the newest value
 
 ### New

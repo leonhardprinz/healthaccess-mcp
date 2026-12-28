@@ -10,7 +10,7 @@ use healthaccess_core::codec::{self, WorkoutFile};
 use healthaccess_core::derive;
 use healthaccess_core::model::plan::Plan;
 use healthaccess_core::model::Workout;
-use healthaccess_core::util::{fmt_duration, fmt_pace, round_floats, round_to};
+use healthaccess_core::util::{fmt_duration, fmt_pace, round_as_written, round_floats, round_to};
 use healthaccess_core::{config, prompts, Store};
 
 /// Text from the folder (names, notes, `feel`) is printed as data: control characters
@@ -232,6 +232,14 @@ fn opt_str<T: ToString>(v: Option<T>) -> String {
 fn print_json<T: serde::Serialize>(v: &T) -> anyhow::Result<()> {
     let mut val = serde_json::to_value(v)?;
     round_floats(&mut val, 1);
+    println!("{}", serde_json::to_string_pretty(&val)?);
+    Ok(())
+}
+
+/// [`print_json`] for a file of the app: every value keeps the digits the app wrote.
+fn print_json_as_written<T: serde::Serialize>(v: &T) -> anyhow::Result<()> {
+    let mut val = serde_json::to_value(v)?;
+    round_as_written(&mut val);
     println!("{}", serde_json::to_string_pretty(&val)?);
     Ok(())
 }
@@ -480,7 +488,7 @@ fn cmd_show(store: &Store, id: &str, hr: bool, json: bool) -> anyhow::Result<()>
             w.hr_series.clear();
         }
         let summary = store.summary(&w);
-        return print_json(
+        return print_json_as_written(
             &serde_json::json!({"summary": summary, "cardiac_cost": derive::cardiac_cost(&w), "workout": w}),
         );
     }
@@ -964,12 +972,10 @@ fn cmd_day(store: &Store, date: &str, json: bool) -> anyhow::Result<()> {
     let Some(day) = store.day(date)? else {
         bail!("no days/{date}.json (the app writes one file per day from v0.4 on)");
     };
-    if json {
-        return print_json(&day);
+    if !json {
+        println!("{date}  groups: {}", day.groups().join(", "));
     }
-    println!("{date}  groups: {}", day.groups().join(", "));
-    println!("{}", serde_json::to_string_pretty(&day)?);
-    Ok(())
+    print_json_as_written(&day)
 }
 
 fn cmd_days(
@@ -993,7 +999,10 @@ fn cmd_days(
             .filter(|x| !x.is_empty())
             .collect()
     });
-    let days = store.days(from, to)?;
+    let (days, unreadable) = store.days_checked(from, to)?;
+    for u in &unreadable {
+        eprintln!("skipped {}: {}", u.file, u.error);
+    }
     let rows: Vec<serde_json::Value> = days
         .iter()
         .map(|d| {
@@ -1005,8 +1014,8 @@ fn cmd_days(
         })
         .collect();
     if json {
-        return print_json(
-            &serde_json::json!({"from": from, "to": to, "count": rows.len(), "days": rows}),
+        return print_json_as_written(
+            &serde_json::json!({"from": from, "to": to, "count": rows.len(), "days": rows, "unreadable": unreadable}),
         );
     }
     if rows.is_empty() {
@@ -1015,7 +1024,7 @@ fn cmd_days(
     }
     for (d, v) in days.iter().zip(&rows) {
         println!("# {}  groups: {}", d.date, d.groups().join(", "));
-        println!("{}", serde_json::to_string_pretty(v)?);
+        print_json_as_written(v)?;
     }
     Ok(())
 }

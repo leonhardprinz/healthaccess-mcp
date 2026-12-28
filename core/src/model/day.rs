@@ -262,7 +262,11 @@ pub struct Blood {
 /// (`respiratory`, `mobility`, `hearing`, `nutrition`, `mind`, `symptoms`, `cycle`,
 /// `medications`, `hygiene`, `uv`, `wheelchair`, `audiogram`, `vision`, and whatever
 /// a later app adds) lands in `other` under its own name.
-#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
+///
+/// So does a typed group in a shape this build cannot read: it is passed on as the app wrote it
+/// ([`Day::untyped_groups`] names it) and the rest of the day still loads. Twice one such group
+/// cost the whole day: flat rings (server 1.0.0) and a `null` blood pressure (1.1.5).
+#[derive(Debug, Clone, Default, Serialize, PartialEq)]
 pub struct Day {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub schema: Option<String>,
@@ -279,6 +283,41 @@ pub struct Day {
     pub blood: Option<Blood>,
     #[serde(flatten)]
     pub other: BTreeMap<String, Value>,
+}
+
+impl<'de> Deserialize<'de> for Day {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        use serde::de::Error;
+        /// Takes a group out of the file; one that does not fit its type stays where it was.
+        fn group<T: serde::de::DeserializeOwned>(
+            file: &mut BTreeMap<String, Value>,
+            name: &str,
+        ) -> Option<T> {
+            let value = file.remove(name).filter(|v| !v.is_null())?;
+            match T::deserialize(&value) {
+                Ok(typed) => Some(typed),
+                Err(_) => {
+                    file.insert(name.to_string(), value);
+                    None
+                }
+            }
+        }
+        let mut file = BTreeMap::<String, Value>::deserialize(deserializer)?;
+        let date = file
+            .remove("date")
+            .ok_or_else(|| D::Error::missing_field("date"))?;
+        let date = NaiveDate::deserialize(&date).map_err(D::Error::custom)?;
+        Ok(Day {
+            schema: group(&mut file, "schema"),
+            date,
+            activity: group(&mut file, "activity"),
+            heart: group(&mut file, "heart"),
+            sleep: group(&mut file, "sleep"),
+            body: group(&mut file, "body"),
+            blood: group(&mut file, "blood"),
+            other: file,
+        })
+    }
 }
 
 /// The group names of the contract, in its order.
@@ -315,11 +354,8 @@ impl Day {
             ("blood", self.blood.is_some()),
         ];
         for g in GROUPS {
-            let present = typed
-                .iter()
-                .find(|(n, _)| n == g)
-                .map(|(_, p)| *p)
-                .unwrap_or_else(|| self.other.get(*g).map(|v| !v.is_null()).unwrap_or(false));
+            let present = typed.iter().find(|(n, _)| n == g).is_some_and(|(_, p)| *p)
+                || self.other.get(*g).is_some_and(|v| !v.is_null());
             if present {
                 out.push((*g).to_string());
             }
@@ -331,6 +367,16 @@ impl Day {
             }
         }
         out
+    }
+
+    /// Groups this build has a type for but could not read: they pass through as written, and
+    /// derived views (vitals, rings) go without them.
+    pub fn untyped_groups(&self) -> Vec<String> {
+        ["activity", "heart", "sleep", "body", "blood"]
+            .into_iter()
+            .filter(|g| self.other.contains_key(*g))
+            .map(String::from)
+            .collect()
     }
 
     /// The seven-metric `vitals` view of this day (the pre-v0.4 file shape).
@@ -453,6 +499,65 @@ mod tests {
         assert!(back["blood"]["pressure"].is_null());
         assert_eq!(back["blood"]["alcoholic_beverages"], 0);
         assert_eq!(back["nutrition"]["dietary_protein_g"], 8.5);
+    }
+
+    /// Every named value the app writes (DayExporter.swift), all `null` but one per group: the shape of a
+    /// day on which Health held a single value of each group. None of them may cost the day.
+    #[test]
+    fn a_day_with_every_other_value_null_loads() {
+        let text = r#"{"schema": "healthaccess.day.v1", "date": "2026-10-24", "time_zone": "Europe/Ljubljana", "updated": "2026-10-24T20:00:00Z",
+            "activity": {"rings": null, "steps": 12, "distance_walking_running_m": null, "distance_cycling_m": null, "distance_swimming_m": null,
+                "flights_climbed": null, "active_energy_kcal": null, "basal_energy_kcal": null, "exercise_min": null, "stand_min": null,
+                "move_min": null, "time_in_daylight_min": null, "physical_effort_avg_met": null, "push_count": null},
+            "heart": {"resting_hr": 54, "walking_hr_avg": null, "hr": null, "hrv_sdnn_ms": null, "recovery_1min_bpm": null, "vo2max": null,
+                "afib_burden_pct": null, "peripheral_perfusion_index_pct": null, "events": null},
+            "respiratory": {"rate_avg": 14, "spo2": null, "breathing_disturbances": null, "sleep_apnea_events": null, "fev1_l": null,
+                "fvc_l": null, "peak_flow_l_min": null, "inhaler_usage": null},
+            "sleep": {"in_bed_s": 28000, "asleep_s": null, "core_s": null, "deep_s": null, "rem_s": null, "awake_s": null, "sessions": [],
+                "stages": [], "wrist_temperature_c": null, "respiratory_rate_sleep": null, "spo2_sleep": null},
+            "body": {"mass_kg": null, "fat_pct": null, "lean_kg": null, "bmi": null, "waist_cm": null, "height_cm": null, "temperature_c": null,
+                "basal_body_temperature_c": null, "electrodermal_activity_s": 0.0000052},
+            "blood": {"pressure": null, "glucose": null, "alcohol_pct": null, "alcoholic_beverages": null,
+                "insulin": [{"units": 4, "reason": null, "at": "2026-10-24T07:00:00Z"}]},
+            "mobility": {"walking_speed_mps": 1.25, "steadiness_events": null, "falls": null},
+            "hearing": {"environmental_exposure_db": 61.2, "headphone_exposure_db": null, "events": null},
+            "nutrition": {"dietary_vitamin_b12_g": 0.0000024},
+            "mind": {"mindful_minutes": null, "state_of_mind": null, "assessments": [{"kind": "phq9", "score": 3, "risk": "none", "at": "2026-10-24T07:00:00Z"}]},
+            "hygiene": {"handwashing": null, "toothbrushing": {"count": 2, "seconds": 240}}}"#;
+        let day: Day = serde_json::from_str(text).unwrap();
+        assert_eq!(
+            day.untyped_groups(),
+            Vec::<String>::new(),
+            "every typed group fits its type"
+        );
+        assert_eq!(
+            day.groups().len(),
+            13,
+            "12 groups and nothing lost: {:?}",
+            day.groups()
+        );
+        assert_eq!(day.vitals().resting_hr, Some(54.0));
+    }
+
+    /// A group in a shape this build cannot read costs that group's derived values, never the day.
+    #[test]
+    fn a_group_in_an_unknown_shape_passes_through_and_the_day_loads() {
+        let day: Day = serde_json::from_str(
+            r#"{"date": "2026-10-24",
+                "heart": {"resting_hr": {"value": 54, "source": "Watch"}},
+                "blood": {"pressure": {"sys": 118, "dia": 76}},
+                "sleep": {"asleep_s": 26160}}"#,
+        )
+        .unwrap();
+        assert_eq!(day.untyped_groups(), ["heart", "blood"]);
+        assert_eq!(day.groups(), ["heart", "sleep", "blood"]);
+        let v = day.vitals();
+        assert_eq!((v.resting_hr, v.sleep_s), (None, Some(26160.0)));
+        let back = serde_json::to_value(&day).unwrap();
+        assert_eq!(back["heart"]["resting_hr"]["value"], 54);
+        assert_eq!(back["blood"]["pressure"]["sys"], 118);
+        // without a date it is not a day
+        assert!(serde_json::from_str::<Day>(r#"{"heart": {"resting_hr": 54}}"#).is_err());
     }
 
     #[test]

@@ -167,8 +167,10 @@ workout UUID; and the units (metres, seconds, bpm, UTC with a `Z`). The exact te
 
 ## Tools
 
-All results are pretty-printed JSON text (floats rounded to one decimal; `get_day`
-and `get_days` keep three, the most the app writes). Domain errors
+All results are pretty-printed JSON text. Lists, summaries and trends round floats to one
+decimal; `get_day`, `get_days` and `get_workout` keep every digit the app wrote (three
+decimals, and below 1 three significant digits, so 2.4 micrograms of vitamin B12 stay
+0.0000024 g). Domain errors
 (unknown id, failed validation) come back as `isError: true` content so the model sees the
 reason; malformed arguments are JSON-RPC errors. A refusal (see `rate_workout`) is also
 `isError: true`, with a plain sentence and no `failed:` prefix. Ids are HKWorkout UUIDs;
@@ -408,7 +410,10 @@ Every plan in `plans/` with its state, planned distance and time, newest first.
 The export-everything rule of [`export-coverage.md`](export-coverage.md) adds four kinds
 of files to the folder. The Rust side reads them leniently: every key it does not model
 is kept and returned as written, groups are present only when the app wrote them, and a
-file that does not parse is reported by `doctor`, never fatal for the other tools. Until
+group in a shape this build does not know is passed on as written too (`doctor` names it),
+so one odd value never costs the day. A file that cannot be read at all (half synced) is
+never fatal: `get_days` and `get_vitals` name it under `unreadable`, `training_summary` in
+its notes, and `doctor` lists it. Until
 the app ships v0.4 these tools answer with a `note` and no data.
 
 #### `get_day {date}` (read-only)

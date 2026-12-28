@@ -11,11 +11,13 @@ enum HealthUnits {
         /// Multiply the HKUnit value by this for the file (percent: HealthKit's 0.97 → 97).
         let scale: Double
         let decimals: Int
+        /// Types whose usual amounts are far below 1 in the file's unit (vitamins in grams, skin conductance in
+        /// siemens, blood alcohol in %) keep this many significant digits below 1. With decimals alone, a day's
+        /// 2.4 micrograms of vitamin B12 was written as 0.
+        var significant: Int?
 
         func value(_ quantity: HKQuantity) -> Double {
-            let raw = quantity.doubleValue(for: unit) * scale
-            let factor = pow(10.0, Double(decimals))
-            return (raw * factor).rounded() / factor
+            JSONBuilder.round(quantity.doubleValue(for: unit) * scale, decimals, significant: significant)
         }
     }
 
@@ -58,20 +60,25 @@ enum HealthUnits {
         }
     }
 
+    /// The types `significant` applies to: the ones whose past day files 1.1.6 checks again.
+    static let smallAmountTypes: Set<String> = Set(HealthTypes.quantity.filter { export(for: $0)?.significant != nil }.map(\.identifier))
+
     /// The unit the files use for this type and how to label it.
     static func export(for spec: HealthTypeSpec) -> Export? {
         switch spec.unit {
         case "count/s":   // heart rate, respiratory rate
             return Export(unit: bpm, label: "count/min", scale: 1, decimals: 1)
         case "%":
-            return Export(unit: .percent(), label: "%", scale: 100, decimals: 1)
+            return Export(unit: .percent(), label: "%", scale: 100, decimals: 1, significant: spec.name == "BloodAlcoholContent" ? 3 : nil)
         case "m":
             if spec.name == "Height" || spec.name == "WaistCircumference" || spec.name == "WalkingStepLength" || spec.name == "RunningStrideLength" {
                 return Export(unit: .meterUnit(with: .centi), label: "cm", scale: 1, decimals: 1)
             }
             return Export(unit: .meter(), label: "m", scale: 1, decimals: 1)
         case "g":
-            return Export(unit: .gram(), label: "g", scale: 1, decimals: 3)
+            return Export(unit: .gram(), label: "g", scale: 1, decimals: 3, significant: 3)
+        case "S":
+            return Export(unit: .siemen(), label: "S", scale: 1, decimals: 2, significant: 3)
         case "ml/(kg*min)", "mL/(kg*min)":
             return unit(for: spec.unit).map { Export(unit: $0, label: "mL/kg/min", scale: 1, decimals: 1) }
         case "kcal/(kg*hr)":

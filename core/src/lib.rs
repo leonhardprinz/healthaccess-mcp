@@ -36,7 +36,7 @@ pub mod store;
 pub mod util;
 
 pub use briefing::{Briefing, BriefingSource};
-pub use coverage::{Catalog, CatalogType, Coverage, EcgSummary, Profile};
+pub use coverage::{Catalog, CatalogType, Coverage, EcgSummary, Profile, UnreadableFile};
 pub use error::{Error, Result};
 pub use handshake::{ClientHandshake, ClientInfo};
 pub use model::day::Day;
