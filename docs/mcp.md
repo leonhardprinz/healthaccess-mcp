@@ -167,7 +167,8 @@ workout UUID; and the units (metres, seconds, bpm, UTC with a `Z`). The exact te
 
 ## Tools
 
-All results are pretty-printed JSON text (floats rounded to one decimal). Domain errors
+All results are pretty-printed JSON text (floats rounded to one decimal; `get_day`
+and `get_days` keep three, the most the app writes). Domain errors
 (unknown id, failed validation) come back as `isError: true` content so the model sees the
 reason; malformed arguments are JSON-RPC errors. A refusal (see `rate_workout`) is also
 `isError: true`, with a plain sentence and no `failed:` prefix. Ids are HKWorkout UUIDs;

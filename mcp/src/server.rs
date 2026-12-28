@@ -428,6 +428,9 @@ fn parse_date(s: &str, what: &str) -> Result<NaiveDate, Error> {
         .map_err(|_| Error::Validation(vec![format!("{what} must be YYYY-MM-DD, got {s:?}")]))
 }
 
+/// The most decimals the app writes in a day file (nutrients, in grams).
+const DAY_DECIMALS: i32 = 3;
+
 /// A day as JSON, reduced to `date`, `groups` and the requested groups.
 fn day_json(day: &Day, groups: Option<&[String]>) -> Value {
     let present = day.groups();
@@ -585,11 +588,21 @@ impl HealthAccessServer {
         Ok(folder)
     }
 
-    /// Run a tool body, time it, report to telemetry, and turn the outcome into
-    /// MCP content (pretty JSON; `isError` for domain errors so the model sees why).
+    /// [`Self::run_rounded`] with one decimal, enough for every tool but the day files.
     fn run<T: Serialize>(
         &self,
         tool: &'static str,
+        body: impl FnOnce() -> Result<T, Error>,
+    ) -> Result<CallToolResult, ErrorData> {
+        self.run_rounded(tool, 1, body)
+    }
+
+    /// Run a tool body, time it, report to telemetry, and turn the outcome into
+    /// MCP content (pretty JSON; `isError` for domain errors so the model sees why).
+    fn run_rounded<T: Serialize>(
+        &self,
+        tool: &'static str,
+        decimals: i32,
         body: impl FnOnce() -> Result<T, Error>,
     ) -> Result<CallToolResult, ErrorData> {
         let t0 = Instant::now();
@@ -614,7 +627,7 @@ impl HealthAccessServer {
             Ok(value) => {
                 let mut v = serde_json::to_value(value)
                     .map_err(|e| ErrorData::internal_error(e.to_string(), None))?;
-                round_floats(&mut v, 1);
+                round_floats(&mut v, decimals);
                 let text = serde_json::to_string_pretty(&v)
                     .map_err(|e| ErrorData::internal_error(e.to_string(), None))?;
                 Ok(CallToolResult::success(vec![ContentBlock::text(text)]))
@@ -903,7 +916,7 @@ impl HealthAccessServer {
         &self,
         Parameters(p): Parameters<GetDayParams>,
     ) -> Result<CallToolResult, ErrorData> {
-        self.run("get_day", || self.day_out(&p))
+        self.run_rounded("get_day", DAY_DECIMALS, || self.day_out(&p))
     }
 
     #[tool(
@@ -915,7 +928,7 @@ impl HealthAccessServer {
         &self,
         Parameters(p): Parameters<GetDaysParams>,
     ) -> Result<CallToolResult, ErrorData> {
-        self.run("get_days", || self.days_out(&p))
+        self.run_rounded("get_days", DAY_DECIMALS, || self.days_out(&p))
     }
 
     #[tool(
