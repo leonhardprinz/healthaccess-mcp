@@ -245,8 +245,9 @@ pub struct PressureReading {
 /// `blood` group.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
 pub struct Blood {
+    /// `null` when the day has no reading but the group is there for another value.
     #[serde(default)]
-    pub pressure: Vec<PressureReading>,
+    pub pressure: Option<Vec<PressureReading>>,
     #[serde(default)]
     pub glucose: Option<Value>,
     #[serde(default)]
@@ -337,7 +338,7 @@ impl Day {
         let bp = self
             .blood
             .as_ref()
-            .and_then(|b| b.pressure.last())
+            .and_then(|b| b.pressure.as_ref()?.last())
             .map(|p| BloodPressure {
                 sys: p.sys,
                 dia: p.dia,
@@ -435,6 +436,23 @@ mod tests {
         assert!(serde_json::to_value(&old).unwrap()["sleep"]
             .get("stages")
             .is_none());
+    }
+
+    /// The app writes `"pressure": null` when the `blood` group is there for another value (drinks, glucose).
+    #[test]
+    fn blood_without_a_pressure_reading_is_not_an_error() {
+        let day: Day = serde_json::from_str(
+            r#"{"date": "2026-10-24",
+                "blood": {"alcohol_pct": null, "alcoholic_beverages": 0, "glucose": null, "insulin": null, "pressure": null},
+                "nutrition": {"dietary_protein_g": 8.5}}"#,
+        )
+        .unwrap();
+        assert_eq!(day.groups(), ["blood", "nutrition"]);
+        assert!(day.vitals().bp.is_none());
+        let back = serde_json::to_value(&day).unwrap();
+        assert!(back["blood"]["pressure"].is_null());
+        assert_eq!(back["blood"]["alcoholic_beverages"], 0);
+        assert_eq!(back["nutrition"]["dietary_protein_g"], 8.5);
     }
 
     #[test]
