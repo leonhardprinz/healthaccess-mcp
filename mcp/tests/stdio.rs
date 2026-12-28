@@ -581,6 +581,7 @@ fn days_catalog_profile_and_ecg_tools() {
                    "sleep": {"asleep_s": 25000, "wrist_temperature_delta_c": 35.1,
                              "stages": [{"stage": "core", "start": "2026-10-23T22:00:00Z", "end": "2026-10-23T22:30:00Z", "source": "Watch"},
                                         {"stage": "rem", "start": "2026-10-23T22:30:00Z", "end": "2026-10-23T22:45:00Z", "source": "Watch"}]},
+                   "nutrition": {"dietary_magnesium_g": 0.033, "dietary_protein_g": 8.547},
                    "mind": {"mindful_minutes": 5}})
             .to_string(),
         )
@@ -591,6 +592,9 @@ fn days_catalog_profile_and_ecg_tools() {
     assert_eq!(day["file"], "days/2026-10-24.json");
     assert_eq!(day["day"]["heart"]["resting_hr"], 61);
     assert_eq!(day["day"]["mind"]["mindful_minutes"], 5);
+    // the decimals the app writes: one decimal turned 33 mg of magnesium into 0
+    assert_eq!(day["day"]["nutrition"]["dietary_magnesium_g"], 0.033);
+    assert_eq!(day["day"]["nutrition"]["dietary_protein_g"], 8.547);
     // every stage interval of the night (issue #1), and the wrist temperature under the name the app writes
     assert_eq!(day["day"]["sleep"]["stages"][1]["stage"], "rem");
     assert_eq!(
@@ -600,7 +604,7 @@ fn days_catalog_profile_and_ecg_tools() {
     assert_eq!(day["day"]["sleep"]["wrist_temperature_c"], 35.1);
     assert_eq!(
         day["day"]["groups"],
-        json!(["activity", "heart", "sleep", "mind"])
+        json!(["activity", "heart", "sleep", "nutrition", "mind"])
     );
 
     let (err, days) = s.tool_text(
@@ -612,7 +616,7 @@ fn days_catalog_profile_and_ecg_tools() {
     assert_eq!(days["count"], 2);
     assert_eq!(
         days["groups_available"],
-        json!(["activity", "heart", "sleep", "mind"])
+        json!(["activity", "heart", "sleep", "nutrition", "mind"])
     );
     assert_eq!(days["days"][0]["date"], "2026-10-23");
     assert_eq!(days["days"][0]["heart"]["resting_hr"], 60);
@@ -621,6 +625,13 @@ fn days_catalog_profile_and_ecg_tools() {
         "filtered out: {days}"
     );
     assert_eq!(days["days"][1]["sleep"]["asleep_s"], 25000);
+    let (err, food) = s.tool_text(
+        61,
+        "get_days",
+        json!({"from": "2026-10-24", "to": "2026-10-24", "groups": ["nutrition"]}),
+    );
+    assert!(!err, "{food}");
+    assert_eq!(food["days"][0]["nutrition"]["dietary_magnesium_g"], 0.033);
     // a range leaves the stage intervals out unless asked
     assert!(days["days"][1]["sleep"].get("stages").is_none(), "{days}");
     assert!(days["sleep_stages_left_out"]
