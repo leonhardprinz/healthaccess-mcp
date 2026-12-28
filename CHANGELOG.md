@@ -2,7 +2,7 @@
 
 Versions are one number for everything: the app's `MARKETING_VERSION`, the Rust crates and the npm packages (`scripts/bump-version.sh`). The app's build number counts up on its own. Dates are Europe/Ljubljana.
 
-## Unreleased (next 1.1.6)
+## 1.1.6 (app build 43, app and server), 2026-12-28: small nutrient amounts, and days that failed to load
 
 ### Fixed
 - **Days with food, glucose, insulin or drinks but no blood pressure reading load again** ([pull request #6](https://github.com/leonhardprinz/healthaccess-mcp/pull/6) by carles-ph). The app writes `"pressure": null` on those days, and the server rejected it: `get_day` failed, and `get_days` left the day out without a word.

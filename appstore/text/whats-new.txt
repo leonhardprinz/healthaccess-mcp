@@ -1,3 +1,3 @@
-Every sleep stage with its start and end in your day files, so your AI can see when the first deep sleep or REM came, not only the totals.
+Vitamins and minerals keep their exact amounts. Until now, everything under half a milligram, such as vitamin B12, folate or vitamin D, was written as 0 in your day files. Skin conductance and blood alcohol are more exact too.
 
-Fixed: in the day files, values like resting heart rate, walking heart rate, VO2 max and weight showed the day's first reading instead of the latest. After the update the app checks your day files once and corrects them, history imports included.
+If you track any of these, the app checks your day files once after the update and corrects them, history imports included.
