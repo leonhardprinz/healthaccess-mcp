@@ -4,6 +4,7 @@ Paste-ready App Store Connect content for Health Access MCP, checked against App
 
 - `text/`: one file per field (name, subtitle and a fallback, promotional text, description, keywords, review notes, what's new).
 - `screenshots/`: iPhone 6.9" (1320 x 2868), synthetic data only. Rebuilt with `scripts/make-store-screenshots.py <folder of raw simulator captures>`.
+- `text/zh-Hans/` and `screenshots/zh-Hans/`: the page for China mainland. Keep the words AI, ChatGPT, OpenAI, Claude and MCP out of both. App Review rejected 1.1.0 for them. Rebuilt with `scripts/make-store-screenshots-zh.py`.
 - `ExportOptions.plist` and `scripts/archive-upload.sh`: archive and upload with an App Store Connect API key (the key stays outside the repo).
 
 ## Fields that are not text files

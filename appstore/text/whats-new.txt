@@ -1,9 +1,1 @@
-Medications: choose them in Settings → What gets exported → Medications, and your AI sees each dose with its name, time and status. This needs iOS 26.
-
-Heart rate and HRV during sleep, and your heart rate by hour, are in the day files now.
-
-Moods are words in the files now. Until now, your AI saw a number instead of "happy" or "calm".
-
-The app is easier to read with very large text and with VoiceOver.
-
-After the update, the app checks your day files once and adds what is new.
+The App Store page is now also in Simplified Chinese. The app itself works as before.

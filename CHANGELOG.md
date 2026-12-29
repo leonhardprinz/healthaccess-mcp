@@ -2,6 +2,12 @@
 
 Versions are one number for everything: the app's `MARKETING_VERSION`, the Rust crates and the npm packages (`scripts/bump-version.sh`). The app's build number counts up on its own. Dates are Europe/Ljubljana.
 
+## 1.1.8 (app build 45, app only), 2026-12-29: App Store page in Simplified Chinese
+
+- **App Store page in Simplified Chinese**, with its own screenshots (`appstore/text/zh-Hans/`, `appstore/screenshots/zh-Hans/`, made with `scripts/make-store-screenshots-zh.py`). Page and screenshots name no AI product, because App Review asked for that for China mainland (Guideline 5, 27 Nov 2026).
+- The app asks to be on the China mainland App Store again. It left that store with 1.1.0.
+- Nothing changes in the app itself, and its screens stay in English. The server stays at 1.1.7.
+
 ## 1.1.7 (app build 44, app and server), 2026-12-29: medications, heart rate during sleep and by hour, and moods in words
 
 ### New
