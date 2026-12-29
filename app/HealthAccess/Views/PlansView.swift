@@ -21,7 +21,7 @@ struct PlansView: View {
                 let latest = model.latestPlan
                 if let latest {
                     Section {
-                        LatestPlanCard(item: latest)
+                        LatestPlanCard(item: latest) { path.append(.parts(latest)) }
                     } header: {
                         SectionTitle("Latest plan")
                     } footer: {
@@ -75,7 +75,7 @@ struct PlansView: View {
                 } header: {
                     SectionTitle("Sync to Watch")
                 } footer: {
-                    Text("Automatic runs when the app opens or iOS wakes it, within hours. Pull down to check now. The tidy runs each time a plan goes onto the Watch. Pace alerts count for run and ride plans that leave the choice to the app; a plan on the Watch keeps its alerts until you put it on again.")
+                    Text("Automatic runs when you open the app or iOS wakes it, usually within hours. Pull down to check now. The app tidies the Watch each time a plan goes onto it. Pace alerts are for run and ride plans that leave the choice to the app. A plan on the Watch keeps its alerts until you put it on again.")
                 }
 
                 let waiting = model.needsYou.filter { $0.id != latest?.id }
@@ -83,21 +83,21 @@ struct PlansView: View {
                 let earlier = model.plansEarlier.filter { $0.id != latest?.id }
                 if !waiting.isEmpty {
                     Section {
-                        ForEach(waiting) { PlanRow(item: $0) }
+                        ForEach(waiting) { item in PlanRow(item: item) { path.append(.parts(item)) } }
                     } header: {
                         SectionTitle("Waiting for you")
                     }
                 }
                 if !onWatch.isEmpty {
                     Section {
-                        ForEach(onWatch) { ScheduledPlanRow(item: $0) }
+                        ForEach(onWatch) { item in ScheduledPlanRow(item: item) { path.append(.parts(item)) } }
                     } header: {
                         SectionTitle("On your Watch")
                     }
                 }
                 if !earlier.isEmpty {
                     Section {
-                        ForEach(earlier) { ScheduledPlanRow(item: $0) }
+                        ForEach(earlier) { item in ScheduledPlanRow(item: item) { path.append(.parts(item)) } }
                     } header: {
                         SectionTitle("Earlier")
                     }
@@ -206,14 +206,19 @@ struct AutoOfferLine: View {
     @Environment(AppModel.self) private var model
     let key: String
 
+    private var offer: some View {
+        Text("The next plans can go on by themselves.").font(.footnote).foregroundStyle(.secondary)
+    }
+
+    private var button: some View {
+        Button("Turn on Automatic") { model.requestAutoPutOnWatch(true) }.buttonStyle(.bordered)
+    }
+
     var body: some View {
         if model.autoOfferKey == key && !model.settings.autoPutOnWatch {
-            HStack(spacing: 8) {
-                Text("The next plans can go on by themselves.").font(.footnote).foregroundStyle(.secondary)
-                Spacer(minLength: 8)
-                Button("Turn on Automatic") { model.requestAutoPutOnWatch(true) }
-                    .buttonStyle(.bordered)
-                    .fixedSize()
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) { offer.lineLimit(1); Spacer(minLength: 8); button.fixedSize() }
+                VStack(alignment: .leading, spacing: 8) { offer; button }
             }
         }
     }
@@ -223,27 +228,26 @@ struct AutoOfferLine: View {
 struct ScheduledPlanRow: View {
     @Environment(AppModel.self) private var model
     let item: PlanItem
+    let seeParts: () -> Void
 
     private var key: String { "plan:\(item.id)" }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            HStack(alignment: .firstTextBaseline) {
+            AdaptiveRow(alignment: .firstTextBaseline) {
                 Text(item.name).font(.headline)
-                Spacer()
+                Spacer().hiddenWithLargeText()
                 if let doc = item.doc { Text(doc.sportWords).font(.subheadline).foregroundStyle(.secondary) }
             }
             Text(line).font(.subheadline).foregroundStyle(.secondary)
             if let result = model.results[key] {
                 ResultLine(result: result, undoKey: key)
             } else if item.state == .scheduled, (item.status?.scheduledFor ?? .distantFuture) > Date() {
-                HStack(spacing: 8) {
+                ButtonRow {
                     Button("Remove from Watch") { model.requestRemoveFromWatch(item) }
                         .buttonStyle(.bordered)
-                        .fixedSize()
-                    NavigationLink(value: HomeRoute.parts(item)) { Text("See parts") }
+                    Button("See parts", action: seeParts)
                         .buttonStyle(.bordered)
-                        .fixedSize()
                 }
             } else if item.state == .cancelled {
                 Button("Put on Watch") { model.requestPutOnWatch(item) }
@@ -271,14 +275,16 @@ struct ScheduledPlanRow: View {
 struct LatestPlanCard: View {
     @Environment(AppModel.self) private var model
     let item: PlanItem
+    /// A button, not a NavigationLink: a list draws a link as a row with an arrow, whatever its button style says.
+    let seeParts: () -> Void
 
     private var key: String { "plan:\(item.id)" }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .firstTextBaseline) {
+            AdaptiveRow(alignment: .firstTextBaseline) {
                 Text(item.name).font(.headline)
-                Spacer()
+                Spacer().hiddenWithLargeText()
                 if let doc = item.doc { Text(doc.sportWords).font(.subheadline).foregroundStyle(.secondary) }
             }
             if let doc = item.doc { Text(doc.summaryLine).font(.subheadline).foregroundStyle(.secondary) }
@@ -289,21 +295,17 @@ struct LatestPlanCard: View {
                 Text(stateLine).font(.footnote).foregroundStyle(.secondary)
                 if let check = scheduleLine { Text(check).font(.footnote).foregroundStyle(.secondary) }
             }
-            HStack(spacing: 8) {
+            ButtonRow {
                 Button(item.state == .scheduled ? "Put on Watch again" : "Put on Watch") { model.requestPutAgain(item) }
                     .buttonStyle(.borderedProminent)
-                    .fixedSize()
                 Button("Apple's preview") { model.requestPreview(item) }
                     .buttonStyle(.bordered)
-                    .fixedSize()
             }
-            HStack(spacing: 8) {
+            ButtonRow {
                 Button("Share as file") { Task { await model.shareWorkoutFile(item) } }
                     .buttonStyle(.bordered)
-                    .fixedSize()
-                NavigationLink(value: HomeRoute.parts(item)) { Text("See parts") }
+                Button("See parts", action: seeParts)
                     .buttonStyle(.bordered)
-                    .fixedSize()
             }
         }
         .padding(.vertical, 4)

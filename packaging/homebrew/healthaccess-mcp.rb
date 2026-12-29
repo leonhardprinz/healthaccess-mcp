@@ -11,11 +11,11 @@
 class HealthaccessMcp < Formula
   desc "Apple Health workouts, vitals and a briefing for your AI, from a folder you own"
   homepage "https://github.com/leonhardprinz/healthaccess-mcp"
-  version "1.1.6"
+  version "1.1.7"
   license "MIT"
 
   # TODO: the universal macOS tarball attached to the v<version> GitHub release
-  url "https://github.com/leonhardprinz/healthaccess-mcp/releases/download/v1.1.6/healthaccess-mcp-1.1.6-macos-universal.tar.gz" # TODO
+  url "https://github.com/leonhardprinz/healthaccess-mcp/releases/download/v1.1.7/healthaccess-mcp-1.1.7-macos-universal.tar.gz" # TODO
   sha256 "TODO" # TODO: shasum -a 256 of that tarball
 
   depends_on :macos

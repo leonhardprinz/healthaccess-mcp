@@ -1,0 +1,1 @@
+ki coach,export,trainingsplan,puls,herzfrequenz,hrv,schlaf,schwimmen,laufen,radfahren,json,vo2max

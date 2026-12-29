@@ -1,0 +1,9 @@
+Medikamente: Wähle sie unter Settings → What gets exported → Medications aus. Deine KI sieht dann jede Einnahme mit Name, Uhrzeit und Status. Dafür brauchst du iOS 26.
+
+Puls und HRV im Schlaf und dein Puls pro Stunde stehen jetzt in den Tagesdateien.
+
+Stimmungen stehen als Wort in der Datei. Bisher sah deine KI eine Zahl statt „happy“ oder „calm“.
+
+Mit sehr großer Schrift und mit VoiceOver ist die App jetzt leichter zu lesen.
+
+Nach dem Update prüft die App deine Tagesdateien einmal und ergänzt, was neu ist.

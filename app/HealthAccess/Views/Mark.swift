@@ -73,4 +73,6 @@ extension Color {
     static let markBlue = Color(red: 13 / 255, green: 54 / 255, blue: 107 / 255)
     /// The one warm colour, used only for the leading bar of cards that need the user.
     static let signal = Color("Signal")
+    /// Signal, darker, for a tile with white text on it. White on Signal is 3.4 to 1; on this one it is 5.5 to 1.
+    static let signalTile = Color(red: 0.722, green: 0.259, blue: 0.059)
 }

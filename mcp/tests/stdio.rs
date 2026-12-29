@@ -577,7 +577,8 @@ fn days_catalog_profile_and_ecg_tools() {
             tmp.path().join("days").join(format!("{date}.json")),
             json!({"schema": "healthaccess.day.v1", "date": date,
                    "activity": {"rings": {"move_kcal": {"goal": 600, "actual": 650}}, "steps": 8000, "physical_effort_avg_met": 2.1},
-                   "heart": {"resting_hr": rhr, "hrv_sdnn_ms": 41.5},
+                   "heart": {"resting_hr": rhr, "hrv_sdnn_ms": 41.5,
+                             "hr_hourly": [{"hour": 2, "start": "2026-10-23T00:00:00Z", "min": 52, "avg": 55.4, "max": 60}]},
                    "sleep": {"asleep_s": 25000, "wrist_temperature_delta_c": 35.1,
                              "stages": [{"stage": "core", "start": "2026-10-23T22:00:00Z", "end": "2026-10-23T22:30:00Z", "source": "Watch"},
                                         {"stage": "rem", "start": "2026-10-23T22:30:00Z", "end": "2026-10-23T22:45:00Z", "source": "Watch"}]},
@@ -679,6 +680,26 @@ fn days_catalog_profile_and_ecg_tools() {
         "core"
     );
     assert!(with_stages["sleep_stages_left_out"].is_null());
+    // the same for the heart rate by hour (app 1.1.7)
+    assert!(
+        days["days"][1]["heart"].get("hr_hourly").is_none(),
+        "{days}"
+    );
+    assert!(days["hr_hourly_left_out"]
+        .as_str()
+        .unwrap()
+        .contains("2 day(s)"));
+    let (err, with_hours) = s.tool_text(
+        65,
+        "get_days",
+        json!({"from": "2026-10-20", "to": "2026-10-25", "groups": ["heart"], "hr_hourly": true}),
+    );
+    assert!(!err, "{with_hours}");
+    assert!(
+        with_hours.to_string().contains("\"hr_hourly\":[{"),
+        "{with_hours}"
+    );
+    assert!(with_hours["hr_hourly_left_out"].is_null());
     let (err, bad) = s.tool_text(
         6,
         "get_days",

@@ -9,7 +9,7 @@ Every build, page and tool is checked against this before Leo sees it. If an ite
 5. **One native component system.** Standard inset grouped lists, system sections, system corners and spacing. The only coloured element is the status tile at the top of Export and Import, and it is a list row too. No other custom boxes.
 6. **Any storage.** Anything the Files app can open. iCloud is named only when the folder is iCloud.
 7. **Boring by design.** Each tab is a status, a folder, a connection and a list. Explanations live in onboarding and info screens, not on the tabs.
-8. **Plain voice.** Short sentences, no em dashes, no exclamation marks, states are facts, buttons are verbs, correct grammar.
+8. **Plain English.** A reader with English as a second language understands every text on one read: app, site, store page, release notes. Under 20 words for an instruction, under 25 for a description. One word for one thing. The condition comes before the command. Active voice. No em dashes, no semicolons, no exclamation marks. States are facts, buttons are verbs.
 9. **Export everything, catalogued.** Every Health type with data is written; `catalog.json` proves it; `doctor` reports gaps.
 10. **No real health data in the repo.** Synthetic `examples/` only.
 11. **Privacy by construction.** No server, no account. The MCP binaries we publish contain no network code. The app's usage statistics are off by default, allowlisted events only (the full list is on the privacy pages), and "What left this phone" shows the truth.
@@ -20,6 +20,8 @@ Every build, page and tool is checked against this before Leo sees it. If an ite
 16. **The status tile shows a state, not a chore.** Green check and no button when everything is done; the mark draws itself while syncing; a lock while Health waits for unlock; "Sync failed" with Try again; orange with its one fix only when you are needed. Doing it again by hand is pull to refresh.
 17. **Two typefaces, one rule.** IBM Plex Sans Condensed for every heading and the wordmark, the system font for everything you read. Prompts sit behind one row per tab: a list, one prompt per page.
 18. **The plan decides when.** A plan goes onto the Watch at its own `scheduled_for`, which every Import prompt makes the AI ask for; without one, the next morning. There is no time setting. Automatic is opt-in and confirmed once.
+19. **Everyone can use it.** One main button per choice, the others next to it as secondary buttons. If a choice is about privacy, the private answer is the main button. At the accessibility text sizes, buttons and icons go one below the other (`ButtonRow`, `AdaptiveRow`). VoiceOver reads titles as headings and skips decorative icons. Text has a contrast of 4.5 to 1 or more. On the site, every page has a skip link and a visible keyboard focus.
+20. **Ask for a rating rarely.** Apple's prompt shows only after a second plan went onto the Watch and stayed there, at most once in 120 days.
 
 Review method: build for the iOS Simulator and for the device; screenshot every screen in the simulator in light and dark, at the default text size and at a large accessibility size; walk the checklist; only then install on the phone. Screenshots for the site use the synthetic `examples/` data and an English region.
 

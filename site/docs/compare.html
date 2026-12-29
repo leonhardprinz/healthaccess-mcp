@@ -19,6 +19,7 @@
 <link rel="stylesheet" href="/style.css">
 </head>
 <body class="doc">
+<a class="skip" href="#main">Skip to the content</a>
 <div class="wrap">
 <nav class="top">
   <a class="brand" href="/"><svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#0D366B"/><g fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" transform="translate(9.6 9.6) scale(0.7)"><path d="M6 34 H20 L26 20 L34 48 L40 34 H52"/><path d="M46 26 L56 34 L46 42"/></g></svg>Health Access <span>MCP</span></a>
@@ -39,7 +40,7 @@
   <p class="answer">Nine ways to get Apple Health data to an AI, plus Apple's own export. I checked each one against its own listing or site on 2026-10-25 (Health.md on 2026-11-20, health4ai, PulsHealth and SyncFit on 2026-11-28). Where I couldn't confirm something, the table says so instead of guessing. The main differences are where your data lives, whether you need an account, and whether anything goes back to the Watch.</p>
 </header>
 
-<main>
+<main id="main">
 <div class="tablewrap">
 <table>
   <thead><tr><th>Product</th><th>Where your data lives</th><th>Account</th><th>What the AI gets</th><th>MCP</th><th>Plans back to the Watch</th><th>Open source</th><th>Price</th></tr></thead>
@@ -149,7 +150,7 @@
 </div>
 
 <h2>How to read the table</h2>
-<p>Seven of the nine products put your data on storage you own or picked. They are Health Access MCP (a folder), Health Auto Export, Health.md and SyncFit (destinations you pick), health4ai (your Google Sheet or your own database), PulsHealth (files or your own server, with a hosted account as an option) and Health Bridge for AI (a receiver you run). Two put it on theirs: HealthPipe and Health MCP: Private Sync (encrypted and in a trusted execution environment, but still theirs). Only Health Access MCP writes anything back to the Watch. Most of the other differences come down to what you prefer.</p>
+<p>Seven of the nine products put your data on storage you own or picked. Health Access MCP uses a folder. Health Auto Export, Health.md and SyncFit use destinations you pick. health4ai uses your Google Sheet or your own database. PulsHealth uses files or your own server, with a hosted account as an option. Health Bridge for AI uses a receiver you run. The other two put your data on their servers: HealthPipe and Health MCP: Private Sync. Both encrypt it and use a trusted execution environment, but the servers are still theirs. Only Health Access MCP writes anything back to the Watch. Most of the other differences come down to what you prefer.</p>
 
 <h2>Notes per product</h2>
 <h3>Health Auto Export</h3>
@@ -157,17 +158,17 @@
 <h3>Health.md</h3>
 <p>By Cody Bontecou, source on GitHub under AGPL-3.0. It's built for notes. It turns a day of Apple Health into Markdown for an Obsidian vault, or CSV and JSON, on a daily or weekly schedule. It has a Mac app, a <code>healthmd</code> command line and PDF reports for a clinician. It covers a broad range of Health types and is the better choice if you want your health data to live in your notes. Its listing doesn't mention workouts going back to the Watch, so an AI-written workout still has to get onto the Watch some other way. I didn't check which features sit behind the paid tier.</p>
 <h3>health4ai</h3>
-<p>By Jeff Littell, on the App Store since September 2026, free with no in-app purchases. The app and its MCP server are open source under MIT. It's the closest to Health Access MCP in what it's for: an AI client like Claude reads your Health data through a local MCP server. The difference is the storage. health4ai writes every Health sample into a Postgres database you set up, usually a free Supabase project (about ten minutes, per its listing), or one row per day into a Google Sheet. Health Access writes plain files into a folder and needs no database. health4ai is the better choice if you want SQL over many Health types and sources (Oura, Garmin, scales). Its listing doesn't mention workouts going back to the Watch.</p>
+<p>By Jeff Littell, on the App Store since September 2026, free with no in-app purchases. The app and its MCP server are open source under MIT. It's the closest to Health Access MCP in what it's for: an AI client like Claude reads your Health data through a local MCP server. The difference is the storage. health4ai writes every Health sample into a Postgres database you set up, usually a free Supabase project. Its listing says this takes about ten minutes. It can also write one row per day into a Google Sheet. Health Access writes plain files into a folder and needs no database. health4ai is the better choice if you want SQL over many Health types and sources (Oura, Garmin, scales). Its listing doesn't mention workouts going back to the Watch.</p>
 <h3>PulsHealth</h3>
-<p>By Sean Wade, on the App Store since January 2026. It exports CSV, JSON or JSONL by hand, and syncs in the background into a database behind your own PulsHealth server, a compatible receiver or a hosted PulsHealth account. AI assistants connect through that database. The free tier covers the last 30 days and up to five synced types. Pro removes the limits, as a subscription or a lifetime purchase. Its listing says it's open source. It's a fit if you already run a database and want dashboards as well as AI. Its listing doesn't mention workouts going back to the Watch.</p>
+<p>By Sean Wade, on the App Store since January 2026. It exports CSV, JSON or JSONL by hand. It also syncs in the background into a database. That database sits behind your own PulsHealth server, a compatible receiver or a hosted PulsHealth account. AI assistants connect through that database. The free tier covers the last 30 days and up to five synced types. Pro removes the limits, as a subscription or a lifetime purchase. Its listing says it's open source. It's a fit if you already run a database and want dashboards as well as AI. Its listing doesn't mention workouts going back to the Watch.</p>
 <h3>SyncFit</h3>
-<p>By Daniel Vieira Costa Andrade, on the App Store since September 2026. An export tool with many destinations: iCloud Drive, Google Drive, a REST API, PostgreSQL, SQL Server, email and Calendar, on a schedule or after each workout, with a Mac app in the same purchase. It covers 190+ Health types. Its listing doesn't mention AI or MCP, so an AI reads what it exports like any other file. It's the broad choice if you want your data in many places. Its listing doesn't mention workouts going back to the Watch.</p>
+<p>By Daniel Vieira Costa Andrade, on the App Store since September 2026. An export tool with many destinations: iCloud Drive, Google Drive, a REST API, PostgreSQL, SQL Server, email and Calendar. It exports on a schedule or after each workout. A Mac app is in the same purchase. It covers 190+ Health types. Its listing doesn't mention AI or MCP, so an AI reads what it exports like any other file. It's the broad choice if you want your data in many places. Its listing doesn't mention workouts going back to the Watch.</p>
 <h3>HealthPipe</h3>
 <p>An iPhone app that syncs the Health categories you choose to an account on their servers in Germany. There, MCP-capable assistants you approve can read them. It's read-only, and free while in TestFlight, with a subscription announced. The trade-off is that you don't need a Mac or a folder, but a copy of your health data sits on someone else's server.</p>
 <h3>Health MCP: Private Sync</h3>
-<p>On the App Store since September 2026, seller Iddo Gino, free. Your Health data goes to their encrypted cloud and is processed in a trusted execution environment. A remote MCP server serves it to the assistant you connect. The trade-off is the same as with HealthPipe. There's nothing to run on your own computer, but a copy of your health data sits on a server that isn't yours, even if it's encrypted and attested. I found nothing in its listing that goes back to the Watch.</p>
+<p>On the App Store since September 2026, seller Iddo Gino, free. Your Health data goes to their encrypted cloud and is processed in a trusted execution environment. A remote MCP server serves it to the assistant you connect. The trade-off is the same as with HealthPipe. There's nothing to run on your own computer. But a copy of your health data sits on a server that isn't yours, even if it's encrypted and attested. I found nothing in its listing that goes back to the Watch.</p>
 <h3>Health Bridge for AI</h3>
-<p>Open source, by roian6, also known as Apple Health AI Bridge. An iPhone companion sends your records to a receiver you run on your own computer. The receiver stores them in SQLite and serves nine read-only MCP tools with source attribution. It needs iOS 18. It's the closest to Health Access MCP in spirit, and the better choice if you want time series across many Health types rather than workouts in depth. It doesn't write to the Watch.</p>
+<p>Open source, by roian6, also known as Apple Health AI Bridge. An iPhone companion sends your records to a receiver you run on your own computer. The receiver stores them in SQLite and serves nine read-only MCP tools with source attribution. It needs iOS 18. It's the closest to Health Access MCP in spirit. It's the better choice if you want time series across many Health types rather than workouts in depth. It doesn't write to the Watch.</p>
 <h3>Apple's own export</h3>
 <p>In the Health app, tap your picture, then "Export All Health Data". You get a zip with one XML file holding everything, every time. There's no automation and no file per workout, and an AI can't read it well without a parser. It's the fallback everyone has.</p>
 
@@ -183,17 +184,17 @@
   <li>Health Bridge for AI's licence. The project calls itself open source, but I didn't check the licence file.</li>
   <li>Prices change and differ by country. The Health Auto Export figures are from the US App Store on 2026-10-25.</li>
 </ul>
-<p class="small">Sources: each product's App Store listing or website, read on 2026-10-25, Health.md's listing and repository on 2026-11-20, and the App Store listings of health4ai, PulsHealth and SyncFit on 2026-11-28. If something here is wrong or out of date, write to support@healthaccessmcp.com and I'll fix the row.</p>
+<p class="small">Sources: each product's App Store listing or website, read on 2026-10-25. I read Health.md's listing and repository on 2026-11-20, and the App Store listings of health4ai, PulsHealth and SyncFit on 2026-11-28. If something here is wrong or out of date, write to support@healthaccessmcp.com and I'll fix the row.</p>
 
 <div class="next"><b>Next:</b> <a href="/docs/privacy">Where your data goes with Health Access</a> <a href="/docs/plans">Plans back to the Watch</a> <a href="/">Start</a></div>
 </main>
 
 <footer class="site">
   <div class="cols">
-    <div><h4>Connect an AI</h4><ul><li><a href="/docs/claude-code">Claude Code</a></li><li><a href="/docs/claude-desktop">Claude Desktop</a></li><li><a href="/docs/cursor">Cursor</a></li><li><a href="/docs/chatgpt">ChatGPT</a></li><li><a href="/docs/local-models">Local models</a></li></ul></div>
-    <div><h4>Reference</h4><ul><li><a href="/docs/files">The folder is the API</a></li><li><a href="/docs/plans">Plans and Put on Watch</a></li><li><a href="/docs/cloud">Cloud upload</a></li><li><a href="/docs/prompts">Ideas for your AI</a></li><li><a href="/ref/mcp.md">Tool reference</a></li><li><a href="/ref/schema.md">Data contract</a></li></ul></div>
-    <div><h4>For AIs</h4><ul><li><a href="/llms.txt">llms.txt</a></li><li><a href="/llms-full.txt">llms-full.txt</a></li><li><a href="https://www.npmjs.com/package/healthaccess-mcp">npm package</a></li></ul></div>
-    <div><h4>About</h4><ul><li><a href="/docs/privacy">Privacy, explained</a></li><li><a href="/privacy-policy">Privacy policy</a></li><li><a href="/support">Support</a></li><li><a href="/docs/compare">How it compares</a></li><li><a href="/docs/faq">Questions and answers</a></li><li><a href="/docs/health-auto-export-alternative">Alternative to Health Auto Export</a></li></ul></div>
+    <div><h2>Connect an AI</h2><ul><li><a href="/docs/claude-code">Claude Code</a></li><li><a href="/docs/claude-desktop">Claude Desktop</a></li><li><a href="/docs/cursor">Cursor</a></li><li><a href="/docs/chatgpt">ChatGPT</a></li><li><a href="/docs/local-models">Local models</a></li></ul></div>
+    <div><h2>Reference</h2><ul><li><a href="/docs/files">The folder is the API</a></li><li><a href="/docs/plans">Plans and Put on Watch</a></li><li><a href="/docs/cloud">Cloud upload</a></li><li><a href="/docs/prompts">Ideas for your AI</a></li><li><a href="/ref/mcp.md">Tool reference</a></li><li><a href="/ref/schema.md">Data contract</a></li></ul></div>
+    <div><h2>For AIs</h2><ul><li><a href="/llms.txt">llms.txt</a></li><li><a href="/llms-full.txt">llms-full.txt</a></li><li><a href="https://www.npmjs.com/package/healthaccess-mcp">npm package</a></li></ul></div>
+    <div><h2>About</h2><ul><li><a href="/docs/privacy">Privacy, explained</a></li><li><a href="/privacy-policy">Privacy policy</a></li><li><a href="/support">Support</a></li><li><a href="/docs/compare">How it compares</a></li><li><a href="/docs/faq">Questions and answers</a></li><li><a href="/docs/health-auto-export-alternative">Alternative to Health Auto Export</a></li></ul></div>
   </div>
   <p class="fine">Health Access MCP is made by Prinz Technology Consultancy, svetovanje na področju informacijskih tehnologij d.o.o. (Prinz Tech Consulting), Dunajska cesta 33, 1000 Ljubljana, Slovenia. Registration number 7326106000, VAT ID SI86067494, contact@prinz-tc.com. The source is on <a href="https://github.com/leonhardprinz/healthaccess-mcp">GitHub</a> under the MIT licence. Apple, Apple Watch, Apple Health and HealthKit are trademarks of Apple Inc.; this project is not affiliated with Apple.</p>
 </footer>

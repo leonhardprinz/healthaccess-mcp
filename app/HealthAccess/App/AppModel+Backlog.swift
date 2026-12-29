@@ -192,7 +192,7 @@ extension AppModel {
         } catch {
             let ns = error as NSError
             if ns.domain == HKError.errorDomain && ns.code == HKError.Code.errorDatabaseInaccessible.rawValue {
-                backlog.note = "Paused while the phone was locked. It carries on when you open the app."
+                backlog.note = "Paused while the phone was locked. It continues when you open the app."
             } else if error is CancellationError {
                 // a pause or a new folder; nothing to say
             } else {
@@ -216,7 +216,7 @@ extension AppModel {
     func lifetimeTypes() async -> [String: ClosedRange<Date>] {
         if let cached = lifetimeRanges, Date().timeIntervalSince(cached.at) < 6 * 3600 { return cached.ranges }
         let started = Date()
-        let ranges = await health.lifetimeRanges(includeReproductive: settings.includeReproductive)
+        let ranges = await health.lifetimeRanges(includeReproductive: settings.includeReproductive, medications: settings.medicationsRequested)
         lifetimeRanges = (Date(), ranges)
         log("history: \(ranges.count) Health types have data, the oldest from \(ranges.values.map(\.lowerBound).min().map(Format.date) ?? "nowhere") · \(Int(started.distance(to: Date()) * 1000)) ms", .sync)
         return ranges
@@ -319,7 +319,7 @@ extension AppModel {
             if which == .pending { settings.pendingDays = queue } else { settings.historyDays = queue }
             refreshBacklogCounts()
             if locked {
-                backlog.note = "Paused while the phone was locked. It carries on when you open the app."
+                backlog.note = "Paused while the phone was locked. It continues when you open the app."
                 break
             }
             if let stopped {

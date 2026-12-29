@@ -41,7 +41,7 @@ struct SettingsView: View {
                     VStack(alignment: .leading, spacing: 2) {
                         row("Health access", healthText)
                         if model.healthStatus == .requested {
-                            Text("Change in Health → Sharing → Apps → Health Access.").font(.footnote).foregroundStyle(.secondary)
+                            Text("You can change this in Health → Sharing → Apps → Health Access.").font(.footnote).foregroundStyle(.secondary)
                         }
                     }
                     .contentShape(Rectangle())
@@ -64,7 +64,7 @@ struct SettingsView: View {
                 Toggle(isOn: Binding(get: { settings.includeReproductive }, set: { model.setIncludeReproductive($0) })) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Reproductive health")
-                        Text("Cycle, pregnancy, lactation, tests.").font(.footnote).foregroundStyle(.secondary)
+                        Text("Cycle, pregnancy, breastfeeding, tests.").font(.footnote).foregroundStyle(.secondary)
                     }
                 }
                 Toggle(isOn: Binding(get: { settings.includeECGVoltage }, set: { model.setIncludeECGVoltage($0) })) {
@@ -72,6 +72,17 @@ struct SettingsView: View {
                         Text("ECG voltage")
                         Text("The raw ECG trace. Large files.").font(.footnote).foregroundStyle(.secondary)
                     }
+                }
+                if HealthService.medicationsAvailable {
+                    Button { model.requestMedications() } label: {
+                        VStack(alignment: .leading, spacing: 2) {
+                            row("Medications", settings.medicationsRequested ? "Chosen in Health" : "Not exported")
+                            Text("Names and doses. You choose each medication on Apple's list.").font(.footnote).foregroundStyle(.secondary)
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    if let result = model.results["medications"] { ResultLine(result: result, undoKey: "medications") }
                 }
                 NavigationLink { HistoryView() } label: {
                     let _ = model.backlog.revision
@@ -140,10 +151,11 @@ struct SettingsView: View {
     }
 
     private func row(_ label: String, _ value: String) -> some View {
-        HStack {
+        AdaptiveRow {
             Text(label).foregroundStyle(.primary)
-            Spacer()
-            Text(value).foregroundStyle(.secondary).multilineTextAlignment(.trailing).font(.subheadline)
+            Spacer().hiddenWithLargeText()
+            // Color.secondary, not .secondary: inside a link that one is a pale blue nobody can read.
+            Text(value).foregroundStyle(Color.secondary).multilineTextAlignment(.trailing).font(.subheadline)
         }
     }
 
@@ -213,12 +225,12 @@ struct WhatLeftView: View {
             } else {
                 Section {
                     ForEach(entries.reversed()) { entry in
-                        HStack {
+                        AdaptiveRow {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(entry.event).font(.body.monospaced())
                                 Text(entry.host).font(.footnote).foregroundStyle(.secondary)
                             }
-                            Spacer()
+                            Spacer().hiddenWithLargeText()
                             Text(Format.clock(entry.at)).font(.footnote.monospacedDigit()).foregroundStyle(.secondary)
                         }
                     }

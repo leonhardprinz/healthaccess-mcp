@@ -1,3 +1,4 @@
+import StoreKit
 import SwiftUI
 import WorkoutKit
 
@@ -5,6 +6,7 @@ import WorkoutKit
 /// here so every screen can use them.
 struct RootView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.requestReview) private var requestReview
 
     private static let placeholder = WorkoutPlan(.custom(CustomWorkout(activity: .swimming, location: .indoor)))
 
@@ -25,6 +27,7 @@ struct RootView: View {
                 .presentationDetents([.medium, .large])
         }
         .workoutPreview(model.previewing?.plan ?? Self.placeholder, isPresented: $model.showPreview)
+        .onChange(of: model.ratingRequests) { requestReview() }
         .onChange(of: model.showPreview) { _, shown in
             guard !shown else { return }
             Task { await model.previewClosed() }

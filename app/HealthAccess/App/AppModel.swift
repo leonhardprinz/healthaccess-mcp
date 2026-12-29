@@ -72,6 +72,8 @@ final class AppModel {
     @ObservationIgnored private var syncQueued = false
     /// What the running sync does now. The watchdog names it in the log when a sync takes over a minute.
     @ObservationIgnored private var syncStep = ""
+    /// Goes up by one when `RootView` should ask iOS for its rating prompt.
+    private(set) var ratingRequests = 0
     @ObservationIgnored private var followUp: (@MainActor () -> Void)?
     @ObservationIgnored private var undoTimer: Task<Void, Never>?
     @ObservationIgnored private var unlockObserver: NSObjectProtocol?
@@ -297,10 +299,10 @@ final class AppModel {
             return "Exports work without notifications. They only tell you when your AI wrote a workout plan."
         }
         if isSyncing {
-            return "The app writes files now. If you leave before it is done, it carries on the next time the app runs."
+            return "The app writes files now. If you leave before it is done, it continues the next time the app runs."
         }
         if backlog.running {
-            return "Keep the app open and the phone unlocked while it writes the older files. If you leave, it carries on where it stopped the next time you open the app. The app still writes new workouts on its own."
+            return "Keep the app open and the phone unlocked while it writes the older files. If you leave, it continues where it stopped the next time you open the app. The app still writes new workouts on its own."
         }
         if settings.deferredSync {
             return "Your phone is locked, and iOS keeps Health data locked with it. The app writes the new files as soon as you unlock."
@@ -365,6 +367,7 @@ final class AppModel {
         queueSleepRewriteOnce()
         queueDayFiles115Once()
         queueDayFiles116Once()
+        queueDayFiles117Once()
         kickBacklog()
     }
 
@@ -396,6 +399,15 @@ final class AppModel {
         settings.dayFiles116 = true
         guard Self.hasSmallAmounts(CatalogBuilder.typesWithData(folder: folder)), let days = queueDayRewrite(maxDays: nil) else { return }
         log("day files now keep small amounts such as vitamins: \(days.count) day files are checked again", .sync)
+    }
+
+    /// 1.1.7 adds heart rate by hour and during sleep (issue #5) and writes moods, assessments and audiograms in words
+    /// instead of Swift's `HKStateOfMindLabel(rawValue: 17)`. Every day file is checked once more.
+    private func queueDayFiles117Once() {
+        guard !settings.dayFiles117 else { return }
+        settings.dayFiles117 = true
+        guard let days = queueDayRewrite(maxDays: nil) else { return }
+        log("day files now have the heart rate by hour and during sleep: \(days.count) day files are checked again", .sync)
     }
 
     /// True when the catalog lists data for a type 1.1.6 writes with more digits, or when there is no catalog to ask.
@@ -581,7 +593,7 @@ final class AppModel {
                 settings.lastSync = nil
                 settings.lastSyncedWorkout = nil
                 backlog = Backlog()
-                log("different folder: the last \(settings.backfillDays) days are written again there", .folder)
+                log("different folder: the app writes the last \(settings.backfillDays) days again there", .folder)
                 if settings.onboardingDone, settings.healthAuthRequested {
                     Task { await self.runSync(trigger: .manual) }
                 }
@@ -725,7 +737,7 @@ final class AppModel {
                 settings.anchorStart = Calendar.current.date(byAdding: .day, value: -settings.backfillDays, to: started)
             }
             let delta = try await health.newWorkouts(anchor: anchor, since: settings.anchorStart)
-            if delta.deleted > 0 { log("\(delta.deleted) workout(s) deleted in Health; files are kept", tag) }
+            if delta.deleted > 0 { log("\(delta.deleted) workout(s) deleted in Health. The app keeps the files", tag) }
             log("\(delta.added.count) workout(s) new since last check", tag)
 
             rescanPlans()
@@ -767,7 +779,7 @@ final class AppModel {
             // The folder was changed while this ran: those files went into the old one. Keep nothing of this run, so
             // the sync that follows starts clean in the new folder.
             guard self.folder?.root.path == folder.root.path else {
-                log("folder changed during the sync; starting again in the new one", tag)
+                log("folder changed during the sync, so the app starts again in the new one", tag)
                 return false
             }
             if skipped == 0 { settings.workoutAnchor = HealthService.archive(delta.anchor) }
@@ -808,7 +820,7 @@ final class AppModel {
                 }
             }
             guard self.folder?.root.path == folder.root.path else {
-                log("folder changed during the sync; starting again in the new one", tag)
+                log("folder changed during the sync, so the app starts again in the new one", tag)
                 return false
             }
             // A day that failed is queued again by the next run, because the mark stays where it was.
@@ -818,7 +830,7 @@ final class AppModel {
                 daysWritten += await drainDays(.pending, folder: folder, deadline: Date().addingTimeInterval(5), insideSync: true) { true }
             }
             syncStep = "profile and ECG"
-            if (try? ProfileExporter.export(health: health, folder: folder)) == true { log("profile.json written", tag) }
+            if (try? await ProfileExporter.export(health: health, folder: folder, medications: settings.medicationsRequested)) == true { log("profile.json written", tag) }
             let ecg = await ECGExporter(health: health).export(folder: folder, includeVoltage: settings.includeECGVoltage) { [weak self] message in
                 await self?.log(message, .error)
             }
@@ -850,7 +862,7 @@ final class AppModel {
             let ns = error as NSError
             if ns.domain == HKError.errorDomain && ns.code == HKError.Code.errorDatabaseInaccessible.rawValue {
                 settings.deferredSync = true
-                log("Health is locked; will write files when the phone is unlocked", tag)
+                log("Health is locked. The app writes the files when you unlock the phone", tag)
                 return false
             }
             syncError = error.localizedDescription
@@ -883,7 +895,7 @@ final class AppModel {
     /// catalog.json: every type the SDK knows, with 90-day counts. Once a day, or on request.
     private func writeCatalog(folder: FolderStore, tag: LogTag) async {
         let started = Date()
-        let catalog = await CatalogBuilder(health: health).build(includeReproductive: settings.includeReproductive, appVersion: HealthAccessJSON.appVersion)
+        let catalog = await CatalogBuilder(health: health).build(includeReproductive: settings.includeReproductive, medications: settings.medicationsRequested, appVersion: HealthAccessJSON.appVersion)
         // A locked Health answers every count with an error, which the catalog records as "no data"; day files written
         // from such a catalog would lose those values. Keep the previous catalog instead.
         guard (try? await health.probe()) != nil else {
@@ -1023,7 +1035,7 @@ final class AppModel {
             confirmTitle: "Write again") { [weak self] in
                 guard let self else { return }
                 self.settings.resetAnchor()
-                self.log("check anchor reset; reading the last \(days) days again (existing files are kept)", .sync)
+                self.log("check anchor reset, so the app reads the last \(days) days again and keeps existing files", .sync)
                 await self.runSync(trigger: .manual)
                 self.results["resync"] = ActionResult(kind: self.syncError == nil ? .done : .failed,
                                                       text: self.syncError.map { "Could not write files: \($0)" } ?? "Done. \(self.settings.lastSyncSummary).", at: Date())
@@ -1341,6 +1353,7 @@ final class AppModel {
             if await scheduleDirect(item, at: timing.date) != nil {
                 log("plan \(doc.name) put on the Watch automatically", .plan)
                 Telemetry.shared.capture(.planPutOnWatch(method: "auto"))
+                settings.plansOnWatch += 1
                 if inFront {
                     results[key] = ActionResult(kind: .done, text: "On your Watch for \(Format.dayTime(timing.date)), automatically.", at: Date())
                 } else {
@@ -1461,10 +1474,27 @@ final class AppModel {
             settings.autoOffered = true
             autoOfferKey = key
         }
+        settings.plansOnWatch += 1
         offerUndo(key: key) { [weak self] in
             guard let self else { return }
+            self.settings.plansOnWatch -= 1
             await PlanInstaller.remove(plan, at: date)
             await self.undoStatus(item, key: key)
+        }
+        askForRatingSoon()
+    }
+
+    /// Hands over to iOS's own rating prompt when `RatingPrompt` says so and nothing else is on the screen by then.
+    private func askForRatingSoon() {
+        guard RatingPrompt.due(plansOnWatch: settings.plansOnWatch, askedAt: settings.ratingAskedAt) else { return }
+        Task { [weak self] in
+            try? await Task.sleep(for: RatingPrompt.delay)
+            guard let self, UIApplication.shared.applicationState == .active,
+                  self.undo == nil, self.confirmation == nil, self.shareItems == nil, !self.showPreview,
+                  RatingPrompt.due(plansOnWatch: self.settings.plansOnWatch, askedAt: self.settings.ratingAskedAt) else { return }
+            self.settings.ratingAskedAt = Date()
+            self.ratingRequests += 1
+            self.log("asked iOS for its rating prompt", .ui)
         }
     }
 
@@ -1643,10 +1673,23 @@ final class AppModel {
         let host = Telemetry.shared.hostName ?? "PostHog"
         confirmation = Confirmation(
             title: "Send usage statistics",
-            detail: "The app sends which features you use and whether they worked to \(host), under a random install id. It never sends a health value, a file name or a folder path.",
+            detail: Self.usageStatisticsText(host: host),
             confirmTitle: "Send") { [weak self] in
                 self?.setTelemetry(true)
             }
+    }
+
+    static func usageStatisticsText(host: String, start: String = "The app") -> String {
+        "\(start) tells \(host) which features you use and whether they worked. It uses a random install id, not your name. It never sends a health value, a file name or a folder path."
+    }
+
+    /// The last setup screen. It says the same as the confirmation in Settings, so its button needs no second one.
+    func answerUsageStatistics(_ on: Bool) {
+        guard on else {
+            log("usage statistics: no, asked at the end of the setup", .usage)
+            return
+        }
+        setTelemetry(true)
     }
 
     private func setTelemetry(_ on: Bool) {
@@ -1669,6 +1712,38 @@ final class AppModel {
         log("reproductive health data \(on ? "included" : "left out")", .health)
         if on, settings.healthAuthRequested {
             Task { await requestHealthAccess() }
+        }
+    }
+
+    /// Apple asks for medications on a sheet of its own, one switch per medication, and shows it again on every request.
+    func requestMedications() {
+        confirmation = Confirmation(
+            title: "Choose medications",
+            detail: "Apple's list of the medications in Health opens. Health Access writes the names and doses of the ones you switch on into your folder, back to your oldest day file. It writes nothing about the others.",
+            confirmTitle: "Open the list") { [weak self] in
+                self?.followUp = { [weak self] in Task { await self?.askForMedications() } }
+            }
+    }
+
+    private func askForMedications() async {
+        guard #available(iOS 26.0, *) else { return }
+        do {
+            try await health.requestMedications()
+            let chosen = try await health.medications().count
+            settings.medicationsRequested = true
+            lifetimeRanges = nil
+            log("medications: \(chosen) shared by Health", .health)
+            guard let folder else { return }
+            await writeCatalog(folder: folder, tag: .health)
+            _ = try? await ProfileExporter.export(health: health, folder: folder, medications: true)
+            if queueDayRewrite(maxDays: nil) != nil { kickBacklog() }
+            await runSync(trigger: .manual)
+            results["medications"] = ActionResult(kind: .done, text: chosen == 0
+                ? "No medication chosen. Tap again to change that."
+                : "\(chosen) medication\(chosen == 1 ? "" : "s") chosen. The doses go into your day files.", at: Date())
+        } catch {
+            fail("medications failed: \(error.localizedDescription)")
+            results["medications"] = ActionResult(kind: .failed, text: error.localizedDescription, at: Date())
         }
     }
 

@@ -357,6 +357,10 @@ mod tests {
             Some("electrocardiogram")
         ));
         assert!(is_known("HKElectrocardiogramType", None));
+        assert!(
+            is_known("HKMedicationDoseEvent", Some("special")),
+            "the app's catalog name"
+        );
         assert!(is_known("HKWorkoutTypeIdentifier", Some("workout")));
         assert!(!is_known(
             "HKQuantityTypeIdentifierSomethingNew",

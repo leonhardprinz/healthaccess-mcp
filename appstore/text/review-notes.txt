@@ -3,13 +3,16 @@ CHINA: Following the Guideline 5 review of 27 Nov 2026, the app is no longer dis
 Health Access exports the Apple Health data the user allows as JSON files into a folder the user picks with the system folder picker (On My iPhone, iCloud Drive, a network drive, or another storage app that allows folder access). There is no account, no login and no server of ours.
 
 HOW TO TEST
-1. Onboarding: pick a folder (On My iPhone is fine), allow Health access (everything is optional), allow notifications or not. The last step, connecting an AI on a computer, can be skipped.
+1. Onboarding: pick a folder (On My iPhone is fine), allow Health access (everything is optional), allow notifications or not. You can skip the step that connects an AI on a computer. The last step asks once whether to share usage statistics. The main button is "Don't share".
 2. Export tab: pull down or tap Sync. The status tile turns green ("Up to date"). Open the folder in the Files app: workouts/, days/, index.json, catalog.json and briefing.md. A device without Health data writes fewer files, but the folder and index.json still appear.
 3. Import tab: in Safari, open https://healthaccessmcp.com/review/sample-walk-plan.json, Share, Save to Files, and save it into the "plans" folder inside the chosen folder. Back in the app it appears under "Waiting for you". Put on Watch schedules it with WorkoutKit for the next morning at 10:00 and needs a paired Apple Watch. Remove from Watch takes it off again.
 4. The computer part (an MCP server for AI apps such as Claude) is optional and runs on the user's own computer. It reads the same folder. Docs: https://healthaccessmcp.com
 
-CLOUD UPLOAD (optional, off by default; in 1.1.1 several drives can be connected at once)
+CLOUD UPLOAD (optional, off by default, several drives at once)
 Settings > Cloud upload. When the user connects a drive and confirms, the app uploads the JSON files of the user-chosen folder from the device directly to the user's own account: Google Drive (sign-in with Google in ASWebAuthenticationSession; the app asks only for access to files it creates itself and makes a folder "Health Access" in the user's Drive), or a WebDAV server or S3 storage whose address the user types. There is no server of ours and we receive nothing. To test: Settings > Cloud upload > Google Drive > Connect, sign in with any Google account, then Sync on the Export tab; the folder "Health Access" appears in that account's Google Drive. OneDrive and Box are shown greyed out as "Soon"; a tap, after a confirmation, sends one anonymous event so we learn that someone wants them. The local-network permission is asked only when the user enters a server in their own network. The background processing task finishes an upload the user started.
+
+MEDICATIONS (new in 1.1.7, iOS 26)
+Settings > What gets exported > Medications. After a confirmation, the app asks with Apple's own medication list (requestPerObjectReadAuthorization). The user switches on each medication. The app writes the name, form and doses of those medications into the user's folder, read only. To test, add a medication in the Health app first.
 
 HEALTHKIT
 Health data is written only to the location the user chose, at their request, like an export, and uploaded only to a drive the user connected themselves. The app does not store health data in its own iCloud container and never sends health data to us. Background mode "fetch" and HealthKit background delivery export new workouts after the Watch syncs.

@@ -27,7 +27,7 @@ enum Prompts {
         Prompt(id: "explain_last_session", title: "Explain my last session", group: .export, about: "Your latest session in plain words: the parts, the heart rate, what it means for next time.", args: "`id` (optional)", body: """
         One question: what did you want from this session?
 
-        Then `get_workout` on the latest session (or the id I gave) with laps. Explain it in plain words: what the parts were, where the heart rate went relative to the plan, where pace or power changed, anything odd (a part done fast that was meant to be easy, a lap the Watch probably miscounted). End with one sentence about what it means for next time. No charts, no jargon without a one-line explanation.
+        Then `get_workout` on the latest session (or the id I gave) with laps. Explain it in plain words: what the parts were, where the heart rate went compared with the plan, and where pace or power changed. Name anything odd, for example an easy part done fast or a lap the Watch probably miscounted. End with one sentence about what it means for next time. No charts, no jargon without a one-line explanation.
         """),
         Prompt(id: "overdoing_it", title: "Am I overdoing it?", group: .export, about: "Resting heart rate, HRV, sleep and load over three weeks, read as a hypothesis, not a verdict.", args: "none", body: """
         Ask:
@@ -44,7 +44,7 @@ enum Prompts {
         1. How rested do you feel most mornings, 1 to 10?
         2. Anything that changed lately: bedtime, alcohol, caffeine late in the day, a new baby, shifts, travel?
 
-        Then `get_days` for that many days with the sleep, heart and respiratory groups. Look at sleep duration and timing, how regular bedtimes are, resting heart rate, HRV, breathing rate and, if the Watch has it, wrist temperature. Line them up against the training days from `training_summary`.
+        Then `get_days` for that many days with the sleep, heart and respiratory groups. Look at sleep duration and timing, how regular bedtimes are, and heart rate and HRV during sleep. Look at resting heart rate and breathing rate too, and at wrist temperature if the Watch has it. Line them up against the training days from `training_summary`.
 
         Tell me in five sentences what the data shows, which one pattern is worth acting on, and one small thing to try for two weeks. Say plainly when a gap in the data means you cannot tell.
         """),
@@ -69,9 +69,9 @@ enum Prompts {
         5. What is this phase for: getting back into it, building endurance, getting faster, or just enjoying it?
         6. Anything to avoid (an injury, equipment you do not have, a pool length, a route)?
 
-        Then read `training_summary` for the last 4 weeks and `get_workout` for the last 3 sessions of that sport. Note what the effort ratings say versus what the heart rate says; those often disagree, and effort wins.
+        Then read `training_summary` for the last 4 weeks and `get_workout` for the last 3 sessions of that sport. Note what the effort ratings say versus what the heart rate says. If the two disagree, effort wins.
 
-        Write one session that fits the answers: an easy warm-up, the main part, a cool-down. Every step label is an instruction I can read on the wrist, under 40 characters, like "Easy, can talk in full sentences" or "Hard, 8 of 10, steady". Use distance or time goals that make sense for the sport, and heart-rate zones only if my Watch data shows they are believable; otherwise a heart-rate range in beats per minute, or on a run or ride a pace, power or cadence alert (on the average, not the current value, where GPS pace or power jumps). Rests are real rests.
+        Write one session that fits the answers: an easy warm-up, the main part, a cool-down. Every step label is an instruction I can read on the wrist, under 40 characters, like "Easy, can talk in full sentences" or "Hard, 8 of 10, steady". Use distance or time goals that make sense for the sport, and heart-rate zones only if my Watch data shows they are believable. Otherwise use a heart-rate range in beats per minute. On a run or ride, a pace, power or cadence alert works too. Where GPS pace or power jumps, set the alert on the average, not on the current value. Rests are real rests.
 
         Show it as a list with a one-line why. If I say yes, call `push_plan` with that day and time as `scheduled_for`, then tell me: "It is in the Health Access app under Import, for Wednesday 10:00."
         """),
@@ -94,7 +94,7 @@ enum Prompts {
 
         Then `list_plans` and `get_plan_status` for the ones still ahead, the last session from `list_workouts` and `get_days` for the last 3 days.
 
-        Suggest the smallest change that works: move, shorten, swap for something easier, or drop a session. Never try to catch up missed work by doubling up. Show the new version next to the old one. If I say yes, write the changed sessions with `push_plan`, each with its new `scheduled_for`, and tell me which old ones to take off the Watch with "Remove from Watch" in the Import tab, because the app does not delete plans on its own.
+        Suggest the smallest change that works: move, shorten, swap for something easier, or drop a session. Never try to catch up missed work by doubling up. Show the new version next to the old one. If I say yes, write the changed sessions with `push_plan`, each with its new `scheduled_for`. Then tell me which old ones to take off the Watch. I do that with "Remove from Watch" in the Import tab, because the app does not delete plans on its own.
         """),
         Prompt(id: "build_up_to_goal", title: "Build up to a goal", group: .plans, about: "A realistic route to a goal and a date, written one week at a time.", args: "none", body: """
         Ask, one message, numbered:
@@ -112,7 +112,7 @@ enum Prompts {
         Prompt(id: "convert_workout", title: "Make my workout a Watch workout", group: .plans, about: "A workout from a coach, a club or an app, turned into one the Watch can run.", args: "none", body: """
         Ask me to paste or describe the workout (from a coach, a club, a training app, a book), which sport it is, and when I will do it.
 
-        Turn it into a plan the Watch can run: warm-up, the repeated parts as blocks with repeats, cool-down, every goal as a distance or a time (a swim set like 100 m on 2:00 as a distance with its time). A workout that is only one goal (a time, a distance or calories) becomes a single goal; a triathlon, duathlon or brick becomes a multisport plan. Labels under 40 characters that say what to do. If something cannot be expressed (a goal by pace only, a drill with no distance or time, two alerts on one step), say what you changed and why.
+        Turn it into a plan the Watch can run: warm-up, the repeated parts as blocks with repeats, cool-down. Every goal is a distance or a time. A swim set like 100 m on 2:00 is a distance with its time. A workout that is only one goal (a time, a distance or calories) becomes a single goal. A triathlon, duathlon or brick becomes a multisport plan. Labels under 40 characters that say what to do. If something cannot be expressed (a goal by pace only, a drill with no distance or time, two alerts on one step), say what you changed and why.
 
         Show the parts as a list. If I say yes, call `push_plan` with `scheduled_for`, then tell me it is in the Import tab.
         """),

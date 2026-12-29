@@ -87,7 +87,7 @@
           "name": "Why does it need my phone unlocked?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Apple only lets apps read Health data while the iPhone is unlocked. iOS wakes the app as soon as a workout is saved. But if the phone is locked in your bag, the export waits until you unlock it again. The app shows that it is waiting."
+            "text": "Apple only lets apps read Health data while the iPhone is unlocked. iOS wakes the app as soon as the Watch saves a workout. But if the phone is locked in your bag, the export waits until you unlock it again. The app shows that it is waiting."
           }
         },
         {
@@ -115,6 +115,7 @@
 </script>
 </head>
 <body>
+<a class="skip" href="#main">Skip to the content</a>
 <div class="wrap">
 <nav class="top">
   <a class="brand" href="/"><svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#0D366B"/><g fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" transform="translate(9.6 9.6) scale(0.7)"><path d="M6 34 H20 L26 20 L34 48 L40 34 H52"/><path d="M46 26 L56 34 L46 42"/></g></svg>Health Access <span>MCP</span></a>
@@ -135,7 +136,7 @@
   <p class="video"><a href="https://www.youtube.com/watch?v=nv4CvpBXArk"><img src="/img/video.jpg" width="1280" height="720" alt="Video, 44 seconds: from screenshots of every swim to an AI that reads the folder and puts the next session on the Watch"></a><br><a href="https://www.youtube.com/watch?v=nv4CvpBXArk">Watch the 44-second video on YouTube</a></p>
 </header>
 
-<main>
+<main id="main">
 <section id="who">
   <h2>Who this is for</h2>
   <div class="grid two">
@@ -299,7 +300,7 @@ Register it in this app, then list my last 5 workouts.</pre>
   <h3>Where does my data go?</h3>
   <p>Into the folder you picked, and from app version 1.1.0 into a drive you connect with Cloud upload. Nowhere else. We run no server, and there is no account. The folder syncs through the drive you put it on, with your own account there, not ours. Usage statistics are off unless you turn them on. Even then, they carry only event names and counts, never a health value, a file name or a path. <a href="/docs/privacy">The exact event names.</a></p>
   <h3>Why does it need my phone unlocked?</h3>
-  <p>Apple only lets apps read Health data while the iPhone is unlocked. iOS wakes the app as soon as a workout is saved. But if the phone is locked in your bag, the export waits until you unlock it again. The app shows that it is waiting.</p>
+  <p>Apple only lets apps read Health data while the iPhone is unlocked. iOS wakes the app as soon as the Watch saves a workout. But if the phone is locked in your bag, the export waits until you unlock it again. The app shows that it is waiting.</p>
   <h3>Can it write workouts to my Apple Watch?</h3>
   <p>Yes. Your AI calls <code>push_plan</code>, which writes <code>plans/&lt;id&gt;.json</code> into the folder. The app turns it into a WorkoutKit custom workout with the step names on your wrist. Then it puts the workout on the Watch, scheduled for a date or through Apple's "Add to Watch" sheet. It works for twelve sports, from running and cycling to pool swims and rowing. Limits: step names stay under 40 characters and need iOS 18, and the Watch keeps its own pool length setting. <a href="/docs/plans">The plan format and the flow.</a></p>
   <p><a href="/docs/faq">More questions and answers</a></p>
@@ -308,10 +309,10 @@ Register it in this app, then list my last 5 workouts.</pre>
 
 <footer class="site">
   <div class="cols">
-    <div><h4>Connect an AI</h4><ul><li><a href="/docs/claude-code">Claude Code</a></li><li><a href="/docs/claude-desktop">Claude Desktop</a></li><li><a href="/docs/cursor">Cursor</a></li><li><a href="/docs/chatgpt">ChatGPT</a></li><li><a href="/docs/local-models">Local models</a></li></ul></div>
-    <div><h4>Reference</h4><ul><li><a href="/docs/files">The folder is the API</a></li><li><a href="/docs/plans">Plans and Put on Watch</a></li><li><a href="/docs/cloud">Cloud upload</a></li><li><a href="/docs/prompts">Ideas for your AI</a></li><li><a href="/ref/mcp.md">Tool reference</a></li><li><a href="/ref/schema.md">Data contract</a></li></ul></div>
-    <div><h4>For AIs</h4><ul><li><a href="/llms.txt">llms.txt</a></li><li><a href="/llms-full.txt">llms-full.txt</a></li><li><a href="https://www.npmjs.com/package/healthaccess-mcp">npm package</a></li></ul></div>
-    <div><h4>About</h4><ul><li><a href="/docs/privacy">Privacy, explained</a></li><li><a href="/privacy-policy">Privacy policy</a></li><li><a href="/support">Support</a></li><li><a href="/docs/compare">How it compares</a></li><li><a href="/docs/faq">Questions and answers</a></li><li><a href="/docs/health-auto-export-alternative">Alternative to Health Auto Export</a></li></ul></div>
+    <div><h2>Connect an AI</h2><ul><li><a href="/docs/claude-code">Claude Code</a></li><li><a href="/docs/claude-desktop">Claude Desktop</a></li><li><a href="/docs/cursor">Cursor</a></li><li><a href="/docs/chatgpt">ChatGPT</a></li><li><a href="/docs/local-models">Local models</a></li></ul></div>
+    <div><h2>Reference</h2><ul><li><a href="/docs/files">The folder is the API</a></li><li><a href="/docs/plans">Plans and Put on Watch</a></li><li><a href="/docs/cloud">Cloud upload</a></li><li><a href="/docs/prompts">Ideas for your AI</a></li><li><a href="/ref/mcp.md">Tool reference</a></li><li><a href="/ref/schema.md">Data contract</a></li></ul></div>
+    <div><h2>For AIs</h2><ul><li><a href="/llms.txt">llms.txt</a></li><li><a href="/llms-full.txt">llms-full.txt</a></li><li><a href="https://www.npmjs.com/package/healthaccess-mcp">npm package</a></li></ul></div>
+    <div><h2>About</h2><ul><li><a href="/docs/privacy">Privacy, explained</a></li><li><a href="/privacy-policy">Privacy policy</a></li><li><a href="/support">Support</a></li><li><a href="/docs/compare">How it compares</a></li><li><a href="/docs/faq">Questions and answers</a></li><li><a href="/docs/health-auto-export-alternative">Alternative to Health Auto Export</a></li></ul></div>
   </div>
   <p class="fine">Health Access MCP is made by Prinz Technology Consultancy, svetovanje na področju informacijskih tehnologij d.o.o. (Prinz Tech Consulting), Dunajska cesta 33, 1000 Ljubljana, Slovenia. Registration number 7326106000, VAT ID SI86067494, contact@prinz-tc.com. The source is on <a href="https://github.com/leonhardprinz/healthaccess-mcp">GitHub</a> under the MIT licence. Apple, Apple Watch, Apple Health and HealthKit are trademarks of Apple Inc.; this project is not affiliated with Apple.</p>
 </footer>

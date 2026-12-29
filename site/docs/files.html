@@ -19,6 +19,7 @@
 <link rel="stylesheet" href="/style.css">
 </head>
 <body class="doc">
+<a class="skip" href="#main">Skip to the content</a>
 <div class="wrap">
 <nav class="top">
   <a class="brand" href="/"><svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#0D366B"/><g fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" transform="translate(9.6 9.6) scale(0.7)"><path d="M6 34 H20 L26 20 L34 48 L40 34 H52"/><path d="M46 26 L56 34 L46 42"/></g></svg>Health Access <span>MCP</span></a>
@@ -39,7 +40,7 @@
   <p class="answer">Everything the MCP serves is a plain JSON file in the folder you picked. The phone writes the files and any program can read them. The MCP only makes reading them easier. Below are the layout, one example file trimmed down, and who writes what.</p>
 </header>
 
-<main>
+<main id="main">
 <h2>Folder layout</h2>
 <pre>Health Access/                            <span class="c"># the folder you picked, any name</span>
   index.json                              <span class="c"># one row per workout, newest first; the app rewrites it after every export</span>
@@ -147,7 +148,7 @@
 <p>Every field can be <code>null</code>, so a day where only steps were recorded gives a file full of nulls. Sleep counts for the morning it ended. A whole night counts for that day even if it started before midnight, and a nap counts for the day it ends in. The app adds it up from the one source with the most sleep, so it doesn't count Watch and iPhone twice. In <code>days/</code>, time in bed comes from whichever source recorded it, usually the iPhone (Health, Sleep, Track Time in Bed with iPhone). The Watch only records sleep stages, so with only the Watch, <code>in_bed_s</code> is <code>null</code>. HRV is the day's average. Resting heart rate, weight, VO2max and blood pressure are the day's latest value. A day with no values gets no file.</p>
 
 <h2>days/: one file per day with every Health group <span class="tag plan">v0.4</span></h2>
-<p>From v0.4, the app writes <code>days/&lt;date&gt;.json</code> next to <code>vitals/</code>. It has every Health group that has data that day: <b>activity</b> (the rings, steps, distances, energy, exercise and stand minutes, daylight), <b>heart</b>, <b>respiratory</b>, <b>sleep</b> (stages and sessions), <b>body</b>, <b>blood</b>, <b>mobility</b>, <b>hearing</b>, <b>nutrition</b>, <b>mind</b>, <b>symptoms</b>, <b>cycle</b>, <b>medications</b>, <b>hygiene</b>, <b>uv</b>, <b>wheelchair</b>. A group only appears when it has data, and inside a group that appears, missing values are an explicit <code>null</code>. Here's the example day, trimmed to three groups:</p>
+<p>From v0.4, the app writes <code>days/&lt;date&gt;.json</code> next to <code>vitals/</code>. It has every Health group that has data that day: <b>activity</b> (the rings, steps, distances, energy, exercise and stand minutes, daylight), <b>heart</b>, <b>respiratory</b>, <b>sleep</b> (stages and sessions), <b>body</b>, <b>blood</b>, <b>mobility</b>, <b>hearing</b>, <b>nutrition</b>, <b>mind</b>, <b>symptoms</b>, <b>cycle</b>, <b>medications</b>, <b>hygiene</b>, <b>uv</b>, <b>wheelchair</b>. A group only appears when it has data, and a missing value inside it is an explicit <code>null</code>. Here's the example day, trimmed to three groups:</p>
 <pre>{
   "schema": "healthaccess.day.v1",
   "date": "2026-05-14",
@@ -188,10 +189,14 @@
   "sleep": {
     "asleep_s": 26160,
     "deep_s": 4980,
-    "rem_s": 5760
+    "rem_s": 5760,
+    "hr_avg": 52.6,
+    "hr_min": 47,
+    "hrv_sdnn_ms": 61.8
   }
 }</pre>
-<p>Two more files come with it. <code>catalog.json</code> lists every HealthKit type the app knows, with <code>has_data</code>, the sample count over 90 days, the first and last date, and <code>exported_in</code> (<code>workouts</code>, <code>days</code>, <code>ecg</code>, <code>profile</code> or <code>none</code>). With that, <code>healthaccess doctor</code> can tell you "a type with data was exported nowhere" on the day it happens. <code>profile.json</code> has your age and birth year (not the birthday), biological sex, blood type, wheelchair use, move mode and skin type. The full contract is in <a href="/ref/export-coverage.md"><code>docs/export-coverage.md</code></a>.</p>
+<p>From app version 1.1.7, <b>sleep</b> also has your heart rate and HRV while you slept, and <b>heart</b> has your heart rate by hour (<code>hr_hourly</code>: lowest, average and highest). <b>medications</b> has each dose with its name, time and status. For that, open Settings → What gets exported → Medications and choose them on Apple's list. It needs iOS 26.</p>
+<p>Two more files come with it. <code>catalog.json</code> lists every HealthKit type the app knows, with <code>has_data</code>, the sample count over 90 days, the first and last date, and <code>exported_in</code> (<code>workouts</code>, <code>days</code>, <code>ecg</code>, <code>profile</code> or <code>none</code>). With that, <code>healthaccess doctor</code> can tell you on the same day when no file holds a type that has data. <code>profile.json</code> has your age and birth year (not the birthday), biological sex and blood type. It also has wheelchair use, move mode, skin type and the medications you chose to share. The full contract is in <a href="/ref/export-coverage.md"><code>docs/export-coverage.md</code></a>.</p>
 
 <h2>index.json</h2>
 <pre>{
@@ -251,10 +256,10 @@
 
 <footer class="site">
   <div class="cols">
-    <div><h4>Connect an AI</h4><ul><li><a href="/docs/claude-code">Claude Code</a></li><li><a href="/docs/claude-desktop">Claude Desktop</a></li><li><a href="/docs/cursor">Cursor</a></li><li><a href="/docs/chatgpt">ChatGPT</a></li><li><a href="/docs/local-models">Local models</a></li></ul></div>
-    <div><h4>Reference</h4><ul><li><a href="/docs/files">The folder is the API</a></li><li><a href="/docs/plans">Plans and Put on Watch</a></li><li><a href="/docs/cloud">Cloud upload</a></li><li><a href="/docs/prompts">Ideas for your AI</a></li><li><a href="/ref/mcp.md">Tool reference</a></li><li><a href="/ref/schema.md">Data contract</a></li></ul></div>
-    <div><h4>For AIs</h4><ul><li><a href="/llms.txt">llms.txt</a></li><li><a href="/llms-full.txt">llms-full.txt</a></li><li><a href="https://www.npmjs.com/package/healthaccess-mcp">npm package</a></li></ul></div>
-    <div><h4>About</h4><ul><li><a href="/docs/privacy">Privacy, explained</a></li><li><a href="/privacy-policy">Privacy policy</a></li><li><a href="/support">Support</a></li><li><a href="/docs/compare">How it compares</a></li><li><a href="/docs/faq">Questions and answers</a></li><li><a href="/docs/health-auto-export-alternative">Alternative to Health Auto Export</a></li></ul></div>
+    <div><h2>Connect an AI</h2><ul><li><a href="/docs/claude-code">Claude Code</a></li><li><a href="/docs/claude-desktop">Claude Desktop</a></li><li><a href="/docs/cursor">Cursor</a></li><li><a href="/docs/chatgpt">ChatGPT</a></li><li><a href="/docs/local-models">Local models</a></li></ul></div>
+    <div><h2>Reference</h2><ul><li><a href="/docs/files">The folder is the API</a></li><li><a href="/docs/plans">Plans and Put on Watch</a></li><li><a href="/docs/cloud">Cloud upload</a></li><li><a href="/docs/prompts">Ideas for your AI</a></li><li><a href="/ref/mcp.md">Tool reference</a></li><li><a href="/ref/schema.md">Data contract</a></li></ul></div>
+    <div><h2>For AIs</h2><ul><li><a href="/llms.txt">llms.txt</a></li><li><a href="/llms-full.txt">llms-full.txt</a></li><li><a href="https://www.npmjs.com/package/healthaccess-mcp">npm package</a></li></ul></div>
+    <div><h2>About</h2><ul><li><a href="/docs/privacy">Privacy, explained</a></li><li><a href="/privacy-policy">Privacy policy</a></li><li><a href="/support">Support</a></li><li><a href="/docs/compare">How it compares</a></li><li><a href="/docs/faq">Questions and answers</a></li><li><a href="/docs/health-auto-export-alternative">Alternative to Health Auto Export</a></li></ul></div>
   </div>
   <p class="fine">Health Access MCP is made by Prinz Technology Consultancy, svetovanje na področju informacijskih tehnologij d.o.o. (Prinz Tech Consulting), Dunajska cesta 33, 1000 Ljubljana, Slovenia. Registration number 7326106000, VAT ID SI86067494, contact@prinz-tc.com. The source is on <a href="https://github.com/leonhardprinz/healthaccess-mcp">GitHub</a> under the MIT licence. Apple, Apple Watch, Apple Health and HealthKit are trademarks of Apple Inc.; this project is not affiliated with Apple.</p>
 </footer>

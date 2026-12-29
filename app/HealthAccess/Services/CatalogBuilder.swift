@@ -10,7 +10,7 @@ struct CatalogBuilder: Sendable {
     static let windowDays = 90
     static let file = "catalog.json"
 
-    func build(includeReproductive: Bool, appVersion: String, now: Date = Date()) async -> JSONObject {
+    func build(includeReproductive: Bool, medications: Bool, appVersion: String, now: Date = Date()) async -> JSONObject {
         let from = now.addingTimeInterval(-Double(Self.windowDays) * 86_400)
         var types: JSONObject = [:]
         let characteristics = health.characteristics(now: now)
@@ -90,6 +90,33 @@ struct CatalogBuilder: Sendable {
             }
             if special.name == "HKHeartbeatSeries" { entry["note"] = "counted, not exported (raw beat-to-beat series)" }
             types[special.name] = entry
+        }
+
+        // Medications have a permission of their own, so they are listed even while nobody has chosen any (issue #3).
+        if let type = HealthService.medicationDoseType {
+            var entry: JSONObject = [
+                "kind": "special",
+                "authorized": JSONBuilder.null,
+                "has_data": false,
+                "samples_90d": 0,
+                "capped": false,
+                "first": JSONBuilder.null,
+                "last": JSONBuilder.null,
+                "exported_in": "none",
+            ]
+            if !medications {
+                entry["note"] = "not asked for yet: the app's Settings → What gets exported → Medications"
+            } else if let count = try? await health.count(type, from: from, to: now, cap: Self.cap) {
+                entry["has_data"] = count.count > 0
+                entry["samples_90d"] = count.count
+                entry["capped"] = count.capped
+                entry["first"] = JSONBuilder.value(count.first)
+                entry["last"] = JSONBuilder.value(count.last)
+                if count.count > 0 { entry["exported_in"] = "days" }
+            } else {
+                entry["note"] = "query failed"
+            }
+            types[HealthService.medicationDoseName] = entry
         }
 
         return [

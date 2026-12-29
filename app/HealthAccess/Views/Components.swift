@@ -7,11 +7,11 @@ struct ResultLine: View {
     let undoKey: String
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Image(systemName: result.kind == .done ? "checkmark.circle.fill" : "exclamationmark.circle")
+        AdaptiveRow(alignment: .firstTextBaseline, spacing: 8) {
+            Image(systemName: result.kind == .done ? "checkmark.circle.fill" : "exclamationmark.circle").accessibilityHidden(true)
                 .foregroundStyle(result.kind == .done ? Color.green : Color.secondary)
             Text(result.text).font(.subheadline)
-            Spacer(minLength: 8)
+            Spacer(minLength: 8).hiddenWithLargeText()
             if let undo = model.undo, undo.key == undoKey {
                 Button("Undo") { Task { await model.performUndo() } }
                     .buttonStyle(.borderless)
@@ -97,4 +97,46 @@ struct ConfirmSheet: View {
         .presentationDragIndicator(.visible)
         .interactiveDismissDisabled(busy)
     }
+}
+
+/// Buttons side by side, the main one first. With large text they do not fit, so they go one below the other.
+struct ButtonRow<Buttons: View>: View {
+    @ViewBuilder let buttons: () -> Buttons
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 8) { buttons() }.lineLimit(1)
+            VStack(alignment: .leading, spacing: 8) { buttons() }
+        }
+    }
+}
+
+/// A row that puts an icon or a value beside the text. At the accessibility text sizes the parts go one below the
+/// other, because beside each other the text column gets so narrow that words break.
+struct AdaptiveRow<Content: View>: View {
+    @Environment(\.dynamicTypeSize) private var size
+    var alignment: VerticalAlignment = .center
+    var spacing: CGFloat? = nil
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        if size.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: 6) { content() }.frame(maxWidth: .infinity, alignment: .leading)
+        } else {
+            HStack(alignment: alignment, spacing: spacing) { content() }
+        }
+    }
+}
+
+/// For arrows and chevrons at the end of a row: decoration that an accessibility text size has no room for.
+private struct HiddenWithLargeText: ViewModifier {
+    @Environment(\.dynamicTypeSize) private var size
+
+    func body(content: Content) -> some View {
+        if !size.isAccessibilitySize { content }
+    }
+}
+
+extension View {
+    func hiddenWithLargeText() -> some View { modifier(HiddenWithLargeText()) }
 }

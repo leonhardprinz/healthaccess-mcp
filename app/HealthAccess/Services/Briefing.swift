@@ -108,8 +108,8 @@ enum Briefing {
         lines.append("")
 
         lines.append("## Limits")
-        lines.append("Health data can be read only while the phone is unlocked, so a session finished with the phone locked is written on the next unlock.")
-        lines.append("The Watch keeps its own pool length; a plan cannot set it.")
+        lines.append("Apps can read Health data only while the phone is unlocked. If you finish a workout with the phone in your bag, the app exports it the next time you unlock the phone.")
+        lines.append("The Watch keeps its own pool length setting. A plan cannot change it.")
         return lines.joined(separator: "\n") + "\n"
     }
 

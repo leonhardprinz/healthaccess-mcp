@@ -876,6 +876,9 @@ impl Store {
                     steps: fresh.steps.or(old.steps),
                     vo2max: fresh.vo2max.or(old.vo2max),
                     bp: fresh.bp.or(old.bp),
+                    sleep_hr_avg: fresh.sleep_hr_avg.or(old.sleep_hr_avg),
+                    sleep_hr_min: fresh.sleep_hr_min.or(old.sleep_hr_min),
+                    sleep_hrv_sdnn_ms: fresh.sleep_hrv_sdnn_ms.or(old.sleep_hrv_sdnn_ms),
                 },
                 None => fresh,
             };

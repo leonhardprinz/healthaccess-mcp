@@ -424,6 +424,20 @@ def night_stages(start: datetime) -> list[dict]:
     return [in_bed] + out
 
 
+# (local hour, min, avg, max): a synthetic day with a swim at 7; the hours with the Watch on the charger are missing.
+HOURS_OF_HEART_RATE = [
+    (0, 50, 53.8, 61), (1, 49, 52.7, 59), (2, 47, 51.2, 57), (3, 48, 51.6, 58), (4, 48, 52.1, 60), (5, 49, 52.9, 62),
+    (6, 52, 61.3, 84), (7, 78, 127.4, 162), (8, 66, 84.2, 118), (9, 62, 72.8, 96), (10, 60, 70.1, 93), (11, 61, 71.5, 98),
+    (12, 63, 78.9, 109), (13, 62, 73.4, 97), (14, 60, 70.6, 91), (15, 61, 72.2, 95), (16, 63, 76.3, 104),
+    (17, 64, 81.7, 112), (18, 63, 77.5, 101), (21, 57, 64.9, 82), (22, 54, 60.2, 74), (23, 51, 55.6, 66),
+]
+
+
+def hours_of_heart_rate(midnight: datetime) -> list[dict]:
+    return [{"hour": h, "start": iso(midnight + timedelta(hours=h)), "min": lo, "avg": avg, "max": hi}
+            for h, lo, avg, hi in HOURS_OF_HEART_RATE]
+
+
 DAY = {
     "_comment": "format per export-coverage.md v0.4, example",
     "schema": "healthaccess.day.v1",
@@ -453,6 +467,7 @@ DAY = {
         "resting_hr": 54,
         "walking_hr_avg": 98,
         "hr": {"min": 47, "avg": 72, "max": 162, "samples": 1184},
+        "hr_hourly": hours_of_heart_rate(utc(2026, 5, 13, 22, 0, 0)),
         "hrv_sdnn_ms": 58.3,
         "hrv_rmssd_ms": None,
         "recovery_1min_bpm": None,
@@ -486,6 +501,9 @@ DAY = {
         "wrist_temperature_c": 35.42,
         "respiratory_rate_sleep": 14.6,
         "spo2_sleep": 96.8,
+        "hr_avg": 52.6,
+        "hr_min": 47,
+        "hrv_sdnn_ms": 61.8,
     },
     "body": {
         "mass_kg": 78.4,
@@ -744,9 +762,9 @@ def briefing(swim: dict, row: dict) -> str:
         "- nothing: both sessions carry the rating from the Watch, no plan is waiting for Put on Watch",
         "",
         "## Limits",
-        "- Health data can only be read while the phone is unlocked, so a workout finished with the "
-        "phone in the bag exports on the next unlock, not before.",
-        "- The Watch keeps its own pool length setting; the plan cannot set it.",
+        "- Apps can read Health data only while the phone is unlocked. If you finish a workout with the "
+        "phone in your bag, the app exports it the next time you unlock the phone.",
+        "- The Watch keeps its own pool length setting. A plan cannot change it.",
         "",
     ])
 

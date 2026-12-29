@@ -777,7 +777,7 @@ fn briefing_is_generated_when_the_app_has_not_written_one() {
         "{text}"
     );
     assert!(
-        text.contains("## Limits\nHealth data can only be read while the phone is unlocked"),
+        text.contains("## Limits\nApps can read Health data only while the phone is unlocked"),
         "{text}"
     );
     assert!(!text.contains('\u{2014}'), "no em dashes");

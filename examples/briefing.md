@@ -23,5 +23,5 @@
 - nothing: both sessions carry the rating from the Watch, no plan is waiting for Put on Watch
 
 ## Limits
-- Health data can only be read while the phone is unlocked, so a workout finished with the phone in the bag exports on the next unlock, not before.
-- The Watch keeps its own pool length setting; the plan cannot set it.
+- Apps can read Health data only while the phone is unlocked. If you finish a workout with the phone in your bag, the app exports it the next time you unlock the phone.
+- The Watch keeps its own pool length setting. A plan cannot change it.

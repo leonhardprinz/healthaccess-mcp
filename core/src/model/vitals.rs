@@ -28,6 +28,13 @@ pub struct Vitals {
     pub vo2max: Option<f64>,
     #[serde(default)]
     pub bp: Option<BloodPressure>,
+    /// Heart rate and HRV during sleep, from the day file (app 1.1.7). Left out when the day has none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sleep_hr_avg: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sleep_hr_min: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sleep_hrv_sdnn_ms: Option<f64>,
 }
 
 /// A blood-pressure reading.

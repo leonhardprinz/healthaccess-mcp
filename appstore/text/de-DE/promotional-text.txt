@@ -1,0 +1,1 @@
+Apple Health als JSON in deinem eigenen Ordner, ein lokaler MCP-Server für jede KI und Trainingspläne zurück auf die Apple Watch. Kein Konto, kein Server.

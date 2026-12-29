@@ -158,6 +158,10 @@ pub struct Heart {
     pub walking_hr_avg: Option<f64>,
     #[serde(default)]
     pub hr: Option<HrStats>,
+    /// Heart rate by local hour: `{hour, start, min, avg, max}`, hours without a reading left out (app 1.1.7).
+    /// Absent in older files.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hr_hourly: Option<Value>,
     #[serde(default)]
     pub hrv_sdnn_ms: Option<f64>,
     #[serde(default)]
@@ -204,6 +208,14 @@ pub struct Sleep {
     pub respiratory_rate_sleep: Option<f64>,
     #[serde(default)]
     pub spo2_sleep: Option<f64>,
+    /// Mean and lowest heart rate and mean HRV inside the sleep sessions, the hours between a night and a nap left out
+    /// (app 1.1.7). Absent in older files.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hr_avg: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hr_min: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hrv_sdnn_ms: Option<f64>,
     #[serde(flatten)]
     pub extra: BTreeMap<String, Value>,
 }
@@ -400,6 +412,9 @@ impl Day {
             steps: self.activity.as_ref().and_then(|a| a.steps),
             vo2max: self.heart.as_ref().and_then(|h| h.vo2max),
             bp,
+            sleep_hr_avg: self.sleep.as_ref().and_then(|s| s.hr_avg),
+            sleep_hr_min: self.sleep.as_ref().and_then(|s| s.hr_min),
+            sleep_hrv_sdnn_ms: self.sleep.as_ref().and_then(|s| s.hrv_sdnn_ms),
         }
     }
 }
@@ -484,6 +499,42 @@ mod tests {
             .is_none());
     }
 
+    /// App 1.1.7: heart rate and HRV during sleep, heart rate by hour, medication doses with their names.
+    #[test]
+    fn sleeping_heart_rate_reaches_the_vitals_and_hours_and_doses_pass_through() {
+        let day: Day = serde_json::from_str(
+            r#"{"date": "2026-12-28",
+                "heart": {"resting_hr": 61, "hr_hourly": [{"hour": 2, "start": "2026-12-28T01:00:00Z", "min": 55, "avg": 58.4, "max": 71}]},
+                "sleep": {"asleep_s": 25200, "hr_avg": 59.2, "hr_min": 52, "hrv_sdnn_ms": 41.5},
+                "medications": {"entries": [{"name": "Iron", "nickname": null, "status": "taken", "at": "2026-12-28T07:05:00Z"}]}}"#,
+        )
+        .unwrap();
+        let vitals = day.vitals();
+        assert_eq!(
+            (
+                vitals.sleep_hr_avg,
+                vitals.sleep_hr_min,
+                vitals.sleep_hrv_sdnn_ms
+            ),
+            (Some(59.2), Some(52.0), Some(41.5))
+        );
+        let back = serde_json::to_value(&day).unwrap();
+        assert_eq!(back["heart"]["hr_hourly"][0]["max"], 71);
+        assert_eq!(back["medications"]["entries"][0]["name"], "Iron");
+        // files from before 1.1.7 get no empty keys, in the day or in the vitals
+        let old: Day = serde_json::from_str(
+            r#"{"date": "2026-10-24", "heart": {"resting_hr": 61}, "sleep": {"asleep_s": 2700}}"#,
+        )
+        .unwrap();
+        let back = serde_json::to_value(&old).unwrap();
+        assert!(back["heart"].get("hr_hourly").is_none());
+        assert!(back["sleep"].get("hr_avg").is_none());
+        assert!(serde_json::to_value(old.vitals())
+            .unwrap()
+            .get("sleep_hr_avg")
+            .is_none());
+    }
+
     /// The app writes `"pressure": null` when the `blood` group is there for another value (drinks, glucose).
     #[test]
     fn blood_without_a_pressure_reading_is_not_an_error() {
@@ -510,11 +561,12 @@ mod tests {
                 "flights_climbed": null, "active_energy_kcal": null, "basal_energy_kcal": null, "exercise_min": null, "stand_min": null,
                 "move_min": null, "time_in_daylight_min": null, "physical_effort_avg_met": null, "push_count": null},
             "heart": {"resting_hr": 54, "walking_hr_avg": null, "hr": null, "hrv_sdnn_ms": null, "recovery_1min_bpm": null, "vo2max": null,
-                "afib_burden_pct": null, "peripheral_perfusion_index_pct": null, "events": null},
+                "afib_burden_pct": null, "peripheral_perfusion_index_pct": null, "events": null, "hr_hourly": null},
             "respiratory": {"rate_avg": 14, "spo2": null, "breathing_disturbances": null, "sleep_apnea_events": null, "fev1_l": null,
                 "fvc_l": null, "peak_flow_l_min": null, "inhaler_usage": null},
             "sleep": {"in_bed_s": 28000, "asleep_s": null, "core_s": null, "deep_s": null, "rem_s": null, "awake_s": null, "sessions": [],
-                "stages": [], "wrist_temperature_c": null, "respiratory_rate_sleep": null, "spo2_sleep": null},
+                "stages": [], "wrist_temperature_c": null, "respiratory_rate_sleep": null, "spo2_sleep": null,
+                "hr_avg": null, "hr_min": null, "hrv_sdnn_ms": null},
             "body": {"mass_kg": null, "fat_pct": null, "lean_kg": null, "bmi": null, "waist_cm": null, "height_cm": null, "temperature_c": null,
                 "basal_body_temperature_c": null, "electrodermal_activity_s": 0.0000052},
             "blood": {"pressure": null, "glucose": null, "alcohol_pct": null, "alcoholic_beverages": null,

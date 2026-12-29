@@ -26,19 +26,19 @@ struct HistoryView: View {
                     } else if settings.historyPaused {
                         Text("Paused. \(remainingLine)").foregroundStyle(.secondary)
                     } else {
-                        Text(model.backlog.note ?? "Waiting. The import carries on while the app is open and the phone is unlocked.")
+                        Text(model.backlog.note ?? "Waiting. The import continues while the app is open and the phone is unlocked.")
                             .foregroundStyle(.secondary)
                     }
                     LabeledContent("Written so far", value: writtenLine)
                     if settings.historyPaused {
-                        Button("Carry on") { model.resumeHistory() }
+                        Button("Continue") { model.resumeHistory() }
                     } else {
                         Button("Pause") { model.pauseHistory() }
                     }
                 } header: {
                     SectionTitle("Importing")
                 } footer: {
-                    Text("Newest first, so the recent years are there early. Keep the app open and the phone unlocked, because iOS locks Health with the phone. If you leave, the import carries on where it stopped the next time you open the app. The app writes new workouts as always.")
+                    Text("Newest first, so the recent years are there early. Keep the app open and the phone unlocked, because iOS locks Health with the phone. If you leave, the import continues where it stopped the next time you open the app. The app writes new workouts as always.")
                 }
             } else {
                 if settings.historyFinishedAt != nil {

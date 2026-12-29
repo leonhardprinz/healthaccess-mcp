@@ -187,7 +187,7 @@ struct SupportCard: View {
                 case .unavailable:
                     Text("No prices right now. The App Store did not answer.").font(.footnote).foregroundStyle(.secondary)
                 case .ready:
-                    HStack(spacing: 8) {
+                    ButtonRow {
                         if let card = store.card {
                             Button("Remove this card · \(card.displayPrice)") { buy(card) }
                                 .buttonStyle(.borderedProminent)
@@ -219,6 +219,7 @@ struct SupportCard: View {
 struct PlanRow: View {
     @Environment(AppModel.self) private var model
     let item: PlanItem
+    let seeParts: () -> Void
 
     private var key: String { "plan:\(item.id)" }
 
@@ -226,9 +227,9 @@ struct PlanRow: View {
         HStack(alignment: .top, spacing: 10) {
             NeedsDot().padding(.top, 7)
             VStack(alignment: .leading, spacing: 8) {
-                HStack(alignment: .firstTextBaseline) {
+                AdaptiveRow(alignment: .firstTextBaseline) {
                     Text("Your AI wrote \(item.name)").font(.headline)
-                    Spacer()
+                    Spacer().hiddenWithLargeText()
                     if let doc = item.doc { Text(doc.sportWords).font(.subheadline).foregroundStyle(.secondary) }
                 }
                 if let doc = item.doc {
@@ -244,12 +245,10 @@ struct PlanRow: View {
                     if item.state == .failed, let error = item.status?.error {
                         Text("Could not put it on your Watch last time: \(error)").font(.footnote).foregroundStyle(.secondary)
                     }
-                    HStack(spacing: 8) {
+                    ButtonRow {
                         Button("Put on Watch") { model.requestPutOnWatch(item) }
                             .buttonStyle(.borderedProminent)
-                        NavigationLink(value: HomeRoute.parts(item)) {
-                            Text("See parts")
-                        }
+                        Button("See parts", action: seeParts)
                         .buttonStyle(.bordered)
                     }
                 }
@@ -267,13 +266,13 @@ struct ConnectRow: View {
     var body: some View {
         if let client = model.connectedClient {
             VStack(alignment: .leading, spacing: 6) {
-                HStack(spacing: 12) {
-                    Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.green).font(.title3)
+                AdaptiveRow(spacing: 12) {
+                    Image(systemName: "checkmark.circle.fill").accessibilityHidden(true).foregroundStyle(Color.green).font(.title3)
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Connected · \(client.name)")
                         Text(client.whereAndWhen).font(.footnote).foregroundStyle(.secondary)
                     }
-                    Spacer(minLength: 0)
+                    Spacer(minLength: 0).hiddenWithLargeText()
                 }
                 if let result = model.results["setup"] { ResultLine(result: result, undoKey: "setup") }
                 Button("Connect another AI") { model.requestSetupCopy() }
@@ -283,14 +282,14 @@ struct ConnectRow: View {
             .padding(.vertical, 2)
         } else {
             VStack(alignment: .leading, spacing: 6) {
-                HStack(alignment: .top, spacing: 12) {
-                    Image(systemName: "circle.dashed").foregroundStyle(Color.signal).font(.title3)
+                AdaptiveRow(alignment: .top, spacing: 12) {
+                    Image(systemName: "circle.dashed").accessibilityHidden(true).foregroundStyle(Color.signal).font(.title3)
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Not connected")
                         Text("Copy the message and paste it to your AI. It tells Claude, Cursor or ChatGPT what to do.")
                             .font(.footnote).foregroundStyle(.secondary)
                     }
-                    Spacer(minLength: 0)
+                    Spacer(minLength: 0).hiddenWithLargeText()
                     Button("Copy") { model.requestSetupCopy() }
                         .buttonStyle(.borderedProminent)
                 }
@@ -310,7 +309,7 @@ struct ConnectRow: View {
 /// Every AI that ever connected, newest first.
 /// Where plans come from, for the onboarding and the sync log.
 enum PlansText {
-    static let whereFrom = "Your AI writes plans into the plans folder. Health Access checks it when you open the app and when iOS wakes it, and tells you when a plan arrives."
+    static let whereFrom = "Your AI writes plans into the plans folder. Health Access checks it when you open the app and when iOS wakes the app. It tells you when a plan arrives."
 }
 
 struct ClientsView: View {
@@ -323,7 +322,7 @@ struct ClientsView: View {
                     VStack(alignment: .leading, spacing: 3) {
                         HStack(spacing: 8) {
                             if client.isConnected() {
-                                Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.green)
+                                Image(systemName: "checkmark.circle.fill").accessibilityLabel("Connected").foregroundStyle(Color.green)
                             }
                             Text(client.name)
                             if let version = client.version { Text(version).foregroundStyle(.secondary).font(.subheadline) }

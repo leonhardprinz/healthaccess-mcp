@@ -9,10 +9,10 @@ and write only `plans/<id>.json`, the rating keys of a workout file (`effort`,
 
 Health Access is middleware. The app does the one thing Apple requires a phone app for,
 writing workouts and vitals as JSON into a folder you pick, and gets out of the way. The
-folder is the API. This server is the convenient door to it for an AI; the files work
+folder is the API. This server is the convenient door to it for an AI. The files work
 without it, and `briefing.md` is the one page any AI can read.
 
-Until 2026-10-25 the project ran under the codename "Tide"; the old names are kept as
+Until 2026-10-25 the project ran under the codename "Tide". The old names are kept as
 aliases wherever a user could have relied on them (environment variables, config path,
 schema ids, resource URIs), listed under [Aliases](#aliases-from-before-the-rename).
 
@@ -24,11 +24,11 @@ npx -y healthaccess-mcp --check     # downloads the server once, prints the fold
 
 The npm package `healthaccess-mcp` is a small Node launcher with five optional
 dependencies, one per platform (`healthaccess-mcp-darwin-arm64`, `-darwin-x64`,
-`-linux-x64`, `-linux-arm64`, `-win32-x64`); npm installs only the one that matches,
+`-linux-x64`, `-linux-arm64`, `-win32-x64`). Npm installs only the one that matches,
 the way esbuild and Biome ship native binaries. Each carries both `healthaccess-mcp` and
 `healthaccess`, built with `--no-default-features`, so the npm binaries contain no network
 code. Node.js 18 or newer is the only requirement. `npm install -g healthaccess-mcp` puts
-both commands on the PATH; `npx -y -p healthaccess-mcp healthaccess <command>` runs the CLI
+both commands on the PATH. `npx -y -p healthaccess-mcp healthaccess <command>` runs the CLI
 without installing.
 
 From a checkout instead (Rust stable 1.99 or newer via [rustup](https://rustup.rs)):
@@ -45,12 +45,12 @@ Commit, push `main`, then start the GitHub workflow `publish-npm`
 by hand: `scripts/build-npm.sh` cross-compiles the five platforms (zig and cargo-zigbuild
 for Linux and Windows) and packs every npm package into `dist/npm/`;
 `npm/test/local-registry.sh` publishes them to a throwaway local registry and runs them
-through `npx`; `scripts/publish-npm.sh` publishes the platform packages first, then the
-launcher. npm trusts that workflow, so no token and no passkey is needed; see
+through `npx`. `scripts/publish-npm.sh` publishes the platform packages first, then the
+launcher. npm trusts that workflow, so no token and no passkey is needed. See
 [npm releases from GitHub Actions](#npm-releases-from-github-actions).
 `scripts/publish-registry.sh` then publishes `npm/server.json` to the official MCP registry
 (`com.healthaccessmcp/healthaccess-mcp`, DNS auth with the key in
-`~/.config/healthaccessmcp/`) and checks the listing; that step stays on the maintainer's
+`~/.config/healthaccessmcp/`) and checks the listing. That step stays on the maintainer's
 machine, because its key is not on GitHub.
 Homebrew (`packaging/homebrew/healthaccess-mcp.rb`) and crates.io (`cargo publish
 --dry-run --workspace` passes) are prepared and wait for the public repository. See
@@ -70,7 +70,7 @@ Resolution order, first hit wins:
    but the pre-rename `~/.config/tide/config.toml` does, the old one is read)
 4. Discovery (`core/src/discover.rs`), in stages, stopping at the first stage with a hit:
    iCloud Drive (`~/Library/Mobile Documents/com~apple~CloudDocs`, symlinks followed, so
-   the iCloud-synced Desktop and Documents count; `%USERPROFILE%\iCloudDrive` on Windows),
+   the iCloud-synced Desktop and Documents count. `%USERPROFILE%\iCloudDrive` on Windows),
    then the other providers (`~/Library/CloudStorage/*`, `~/Dropbox`, `~/Google Drive`,
    `~/OneDrive*`, `~/Box`), then `~/Documents`. A Health Access folder is a directory with
    an `index.json` of schema `healthaccess.index.v1` (or `tide.index.v1`) and a `workouts/`
@@ -93,7 +93,7 @@ posthog_api_key = "phc_..."
 
 `zones` is optional. Without it the server estimates the bounds from the athlete's age in
 `profile.json` (maximum heart rate 208 - 0.7 x age, bounds at 72, 79, 86 and 92 % of it,
-so age 34 gives [133, 146, 158, 169]); without a profile either, no bounds are assumed and
+so age 34 gives [133, 146, 158, 169]). Without a profile either, no bounds are assumed and
 only the zones a workout file carries are shown. Every zones object says where its
 bounds came from (`bounds_source`: `config`, `estimated` or `file`), and
 `healthaccess-mcp --check` prints the bounds with their source.
@@ -101,7 +101,7 @@ bounds came from (`bounds_source`: `config`, `estimated` or `file`), and
 The folder can live wherever the iOS folder picker lets the athlete pick one: iCloud Drive,
 a NAS, On My iPhone. Google Drive and OneDrive are greyed out there, because they don't let
 other apps open their folders. From app version 1.1.0 the app can upload the folder itself
-(Settings → Cloud upload) to Google Drive, a WebDAV server or S3 storage; on Google Drive it
+(Settings → Cloud upload) to Google Drive, a WebDAV server or S3 storage. On Google Drive it
 makes a folder "Health Access" at the top level of My Drive, and the Google Drive app for
 the computer syncs it to where this server finds it. The one rule: the same folder has to be
 reachable from the machine the AI runs on.
@@ -145,7 +145,7 @@ Add `"--dir", "<absolute path>"` to `args` to skip the search. Logs go to stderr
 
 `~/Library/Application Support/Claude/claude_desktop_config.json`, `~/.cursor/mcp.json`,
 LM Studio's `mcp.json`: the same entry as above. A GUI app that reports
-`spawn npx ENOENT` does not see the shell PATH; use the absolute path from `which npx` as
+`spawn npx ENOENT` does not see the shell PATH. Use the absolute path from `which npx` as
 `command`.
 
 The server announces itself as `healthaccess-mcp`, title "Health Access MCP: Apple Health
@@ -154,25 +154,25 @@ for your AI", with the capabilities `tools`, `resources` and `prompts`.
 ## What the server tells the AI
 
 The `initialize` instructions are short and in plain words. They say that Health Access
-is middleware and the folder is the API; the order of things in four lines (once: install,
+is middleware and the folder is the API. The order of things in four lines (once: install,
 pick a folder, allow Health, connect the AI; every workout: nobody does anything, the
 file appears; sometimes: one tap to rate a session or to put a plan on the Watch;
-whenever asked: the AI reads here and writes plans); the two Apple limits (health data is
+whenever asked: the AI reads here and writes plans). The two Apple limits (health data is
 only readable while the phone is unlocked, so a session can arrive a little later; the
-Watch keeps its own pool length, a plan cannot set it); the two rules for the AI (ask the
+Watch keeps its own pool length, a plan cannot set it). The two rules for the AI (ask the
 athlete before writing a plan; never invent an effort rating, Apple's own rating stays
-unless the athlete asks to change it); that ids are the first 8 characters of the
-workout UUID; and the units (metres, seconds, bpm, UTC with a `Z`). The exact text is
+unless the athlete asks to change it). That ids are the first 8 characters of the
+workout UUID. And the units (metres, seconds, bpm, UTC with a `Z`). The exact text is
 `INSTRUCTIONS` in `mcp/src/server.rs`.
 
 ## Tools
 
 All results are pretty-printed JSON text. Lists, summaries and trends round floats to one
-decimal; `get_day`, `get_days` and `get_workout` keep every digit the app wrote (three
+decimal. `get_day`, `get_days` and `get_workout` keep every digit the app wrote (three
 decimals, and below 1 three significant digits, so 2.4 micrograms of vitamin B12 stay
 0.0000024 g). Domain errors
 (unknown id, failed validation) come back as `isError: true` content so the model sees the
-reason; malformed arguments are JSON-RPC errors. A refusal (see `rate_workout`) is also
+reason. Malformed arguments are JSON-RPC errors. A refusal (see `rate_workout`) is also
 `isError: true`, with a plain sentence and no `failed:` prefix. Ids are HKWorkout UUIDs;
 the first 8 characters (the suffix of the file name) are enough, and a file name works
 too. Every tool that takes an id, reads and `rate_workout` alike, resolves it the same
@@ -214,14 +214,14 @@ app's index can lag behind the files.
 The `healthaccess.workout.v1` document (v0 files are converted on the fly) plus `summary`,
 `file`, `parts_text` and `cardiac_cost`. `zones` is computed here from the heart-rate
 series (see [Zones](#heuristics-how-the-derived-numbers-are-made)) and carries
-`bounds_source`; the zones an older app version wrote into the file are legacy and only
+`bounds_source`. The zones an older app version wrote into the file are legacy and only
 show when no bounds are known or the file has no series. Without either, `zones` is
 `null`. Steps carry the interval key path
 `block.rep.step` (`0.0.0` = warm-up), `kind`, per-step distance, average HR and pace, and
 `label` when a plan matched (see [Heuristics](#heuristics-how-the-derived-numbers-are-made)).
 `parts_text` is one line per step an AI can quote without parsing `steps[]`:
 `label · 200 m · 2:18/100 · HR 108` for a step with a distance and a pace,
-`label · 0:45 · HR 97` for a timed step; the label falls back to the kind.
+`label · 0:45 · HR 97` for a timed step. The label falls back to the kind.
 
 ```json
 {"name": "get_workout", "arguments": {"id": "7A1C3E90"}}
@@ -259,7 +259,7 @@ workout carries, each nullable:
 - `effort_source`: `apple` (entered on the Watch or in Fitness), `app` (rated in Health
   Access) or `ai` (written by `rate_workout`, only ever after the athlete said the number).
   Files from before this part of the contract have none.
-- `effort_estimated` (1 to 10): Apple's own estimate. Never used as `effort`; shown so the
+- `effort_estimated` (1 to 10): Apple's own estimate. Never used as `effort`. Shown so the
   AI can compare it with what the athlete said.
 - `feel`: free text from the athlete.
 
@@ -269,8 +269,8 @@ for `mean_effort`. The one-line summary names the source: `effort 7/10 (apple)`.
 
 ### `get_vitals {days?=30}` (read-only)
 
-The seven-metric view (resting HR, HRV, body mass, sleep, steps, VO2max, blood pressure)
-of the last N days, oldest first, with `latest` and simple `averages`. It reads
+The seven-metric view (resting HR, HRV, body mass, sleep, steps, VO2max, blood pressure),
+plus heart rate and HRV during sleep (`sleep_hr_avg`, `sleep_hr_min`, `sleep_hrv_sdnn_ms`, app 1.1.7), of the last N days, oldest first, with `latest` and simple `averages`. It reads
 `days/<date>.json` (app v0.4, mapped: `heart.resting_hr`, `heart.hrv_sdnn_ms`,
 `body.mass_kg`, `sleep.asleep_s`, `activity.steps`, `heart.vo2max`, last
 `blood.pressure`) and `vitals/<date>.json` (the earlier file, kept readable as an alias
@@ -285,7 +285,7 @@ aligned): `sessions`, `duration_s`, `distance_m`, duration-weighted `avg_hr`, `z
 `by_sport`. From the day files of the window (app v0.4) each week also carries
 `days_with_data`, `rings` (`days`, `move_kcal`, `exercise_min`, `stand_hours` totals and
 `move_goal_days`, `exercise_goal_days`, `stand_goal_days`, the days each ring closed) and
-`mean_physical_effort_met` (mean of the days' `activity.physical_effort_avg_met`); the
+`mean_physical_effort_met` (mean of the days' `activity.physical_effort_avg_met`). The
 top level says `days_considered`, `zone_bounds` and `bounds_source` (`config` or
 `estimated`; both `null` when neither config.toml nor profile.json gives bounds, in which
 case `z12_pct` uses the zones a file carries, if any). Plus `cardiac_cost_trend`, one point per swim, and
@@ -323,7 +323,7 @@ case `z12_pct` uses the zones a file carries, if any). Plus `cardiac_cost_trend`
 ### `rate_workout {id, effort, feel?, override?=false}` (writes)
 
 Stores `effort` (1 to 10) and `effort_source: "ai"` and, when given, `feel` in the workout
-file. Only those keys change; the file is rewritten atomically (temp file + rename,
+file. Only those keys change. The file is rewritten atomically (temp file + rename,
 formatting preserved) and the matching `index.json` row gets the new effort if the index
 exists and lists the workout (`index_updated` says whether it did; the row's
 `effort_source` is updated only when the app wrote that key). Omitting `feel` keeps the
@@ -347,27 +347,27 @@ written) unless the call passes `override: true`:
 
 Validates a `healthaccess.plan.v1` plan and writes `plans/<id>.json` with
 `id = <RFC 3339 UTC seconds>-<slug(name)>`, e.g. `2026-10-24T20:22:05Z-s30`. The app shows
-it as "Your AI wrote S30"; the athlete taps Put on Watch; the app installs it through
+it as "Your AI wrote S30". The athlete taps Put on Watch. The app installs it through
 WorkoutKit and writes `plans/<id>.status.json`.
 
 Rules: `sport` is one of the 83 sports in [`sports.md`](sports.md) (runs, walks, hikes, wheelchair, rides, swims, rows,
 paddle, skiing, snowboard, skating, strength, HIIT, yoga, pilates, dance, racket and field sports and more) or `multisport`;
-distance goals only on sports with distance there (not `indoor_row`); `name` non-empty, at most 40 characters;
+distance goals only on sports with distance there (not `indoor_row`). `name` non-empty, at most 40 characters;
 at least one block, `repeat` 1 to 99, each with at least one step, or instead a `pacer`
 `{distance_m, time_s}` for `run`, `wheelchair_run` or `cycle` (a race: one distance in one time, no steps), a
 `single_goal` `{type, value}` (`time_s`, `distance_m`, `energy_kcal` or `open`: one goal for the whole workout, the only
 way to a calorie goal; app 1.1.4), or with `sport` `multisport` a `multisport` `{legs}` (2 to 10 of `pool_swim`,
-`open_water_swim`, `cycle`, `indoor_cycle`, `run`, `indoor_run`, a change of sport each time; app 1.1.4); `goal.type` is
+`open_water_swim`, `cycle`, `indoor_cycle`, `run`, `indoor_run`, a change of sport each time; app 1.1.4). `goal.type` is
 `time_s` or `distance_m` with a positive value, or `open` without one (the step lasts until the
-athlete taps: one per strength set, exercise, reps and weight in the label); on a swim a `distance_m` goal may carry
+athlete taps: one per strength set, exercise, reps and weight in the label). On a swim a `distance_m` goal may carry
 `time_s` (100 m on 2:00; app 1.1.4). One alert per step: `zone` 1 to 5 (the Watch's own HR zones) or `hr_bpm: [low, high]`
-on any sport; on `run`, `indoor_run`, `cycle` and `indoor_cycle` steps `pace_s_per_km: [fast, slow]` or
-`pace_target_s_per_km` (on `wheelchair_run` a pace range on the average only); on `run` (outdoor), `cycle` and `indoor_cycle` steps `power_w: [low, high]`, `power_target_w`,
-`cadence: [low, high]` or `cadence_target`; on rides `power_zone`. Next to a pace or power alert an optional
-`alert_metric` (`pace_metric` is read the same) `current` or `average` says which value it watches; left out, a pace
+on any sport. On `run`, `indoor_run`, `cycle` and `indoor_cycle` steps `pace_s_per_km: [fast, slow]` or
+`pace_target_s_per_km` (on `wheelchair_run` a pace range on the average only). On `run` (outdoor), `cycle` and `indoor_cycle` steps `power_w: [low, high]`, `power_target_w`,
+`cadence: [low, high]` or `cadence_target`. On rides `power_zone`. Next to a pace or power alert an optional
+`alert_metric` (`pace_metric` is read the same) `current` or `average` says which value it watches. Left out, a pace
 alert follows the athlete's setting in the app and a power alert watches the current value. Everything but `zone` and
 `pace_s_per_km`, and every sport beyond the first twelve, needs app 1.1.4. The full table is in `schema.md`;
-`label` at most 40 characters; `kind` is `work` or `recovery`. Every violation is
+`label` at most 40 characters. `kind` is `work` or `recovery`. Every violation is
 reported in one message. Labels are what the athlete reads on the wrist and what names
 the executed steps later, so make them instructions.
 
@@ -399,7 +399,7 @@ the executed steps later, so make them instructions.
 `{"plan_id", "state", "at", "error", "method", "workoutkit_id", "scheduled_for"}` with
 `state` = `pending` (no status file yet), `scheduled`, `failed` or `cancelled`. `method`
 is the app's `schedule` or `preview` (Apple's "Add to Watch" sheet), `workoutkit_id` the
-WorkoutKit plan id; both `null` when the app did not write them. Unknown plan: `isError`.
+WorkoutKit plan id. Both `null` when the app did not write them. Unknown plan: `isError`.
 
 ### `list_plans {}` (read-only)
 
@@ -421,7 +421,7 @@ the app ships v0.4 these tools answer with a `note` and no data.
 `days/<date>.json`: one file per day with everything Health holds for it, in groups
 (`activity`, `heart`, `respiratory`, `sleep`, `body`, `blood`, `mobility`, `hearing`,
 `nutrition`, `mind`, `symptoms`, `cycle`, `medications`, `hygiene`, `uv`, `wheelchair`,
-`audiogram`, `vision`). The result is `{"file", "day"}`; `day` is the document plus a
+`audiogram`, `vision`). The result is `{"file", "day"}`. `day` is the document plus a
 `groups` list naming the groups present. Unknown date: `isError`.
 
 ```json
@@ -442,14 +442,15 @@ the app ships v0.4 these tools answer with a `note` and no data.
          "body": {"mass_kg": 78.4}}}
 ```
 
-#### `get_days {from, to, groups?, sleep_stages?}` (read-only)
+#### `get_days {from, to, groups?, sleep_stages?, hr_hourly?}` (read-only)
 
 The day files with `from <= date <= to` (at most 366 days), oldest first. `groups`
 reduces every day to the named groups (plus `date` and `groups`), so one call follows
 sleep or resting heart rate over a month. `groups_available` lists every group seen in
 the range. Each night's stage intervals (`sleep.stages`, 30 to 60 a night) are left out
-unless `sleep_stages` is true; `sleep_stages_left_out` then says for how many days.
-`get_day` always has them.
+unless `sleep_stages` is true. `sleep_stages_left_out` then says for how many days. The
+heart rate by hour (`heart.hr_hourly`, app 1.1.7) works the same way with `hr_hourly`.
+`get_day` always has both.
 
 ```json
 {"name": "get_days", "arguments": {"from": "2026-05-01", "to": "2026-05-17", "groups": ["heart", "sleep"]}}
@@ -509,7 +510,7 @@ embeds the file at build time (`include_str!` through the symlink `core/prompts.
 parses the `## N. Title` / `**id:**` sections, so the Markdown stays the single source
 for the server, the CLI, the app's copy and the site. `prompts/get` returns one user
 message with the body. When an argument is given, a second user message carries it
-(`The session to explain: id 7A1C3E90.` or `The period: the last 6 weeks.`); with no
+(`The session to explain: id 7A1C3E90.` or `The period: the last 6 weeks.`). With no
 arguments the body stands alone, since the text already covers the defaults. An unknown
 prompt or an unknown argument name is an invalid-params error that lists what exists.
 
@@ -538,10 +539,10 @@ prompt or an unknown argument name is an invalid-params error that lists what ex
 - `healthaccess://index` (`application/json`): the deduplicated index.
 - `healthaccess://workout/<id>` (`application/json`): one workout as
   `healthaccess.workout.v1` JSON, HR series included (full UUID or 8-character prefix).
-  Listed for the newest 200 workouts; a resource template `healthaccess://workout/{id}`
+  Listed for the newest 200 workouts. A resource template `healthaccess://workout/{id}`
   is advertised.
 - The pre-rename URIs `tide://index` and `tide://workout/<id>` are still readable
-  (aliases); they are not advertised in `resources/list`.
+  (aliases). They are not advertised in `resources/list`.
 
 ## Client handshake
 
@@ -554,11 +555,11 @@ request), `machine` (the computer's name), `mcp_version`, `first_seen`, `last_se
 results, never file names. The server writes it once after `initialize` and then, while
 tools are called, at most once a minute (counts are carried over). The CLI writes the
 same file with the client name `healthaccess-cli` only from the commands that write
-into the folder anyway (`rate`, `plan push`), with the subcommand as `last_tool`; read
+into the folder anyway (`rate`, `plan push`), with the subcommand as `last_tool`. Read
 commands (`list`, `show`, `doctor`, `briefing`, ...) leave no trace. Writes are atomic;
 a failure to write never fails a tool call. `healthaccess doctor` lists the handshakes
 it finds.
-`HEALTHACCESS_MACHINE` overrides the machine name (tests use it); otherwise `HOSTNAME`
+`HEALTHACCESS_MACHINE` overrides the machine name (tests use it). Otherwise `HOSTNAME`
 or the `hostname` command (without a trailing `.local`) names the machine.
 
 ```json
@@ -599,7 +600,7 @@ healthaccess doctor                           # dirs, index health, every JSON f
 
 `--dir` and `--json` work on every subcommand (`prompts`, `prompt` and `workout-file` need
 no folder). Times print in UTC with a `Z`. `<id>` is a full UUID, the 8-character short id
-or a file name; see `rate_workout` above for how it is resolved (same code path for every
+or a file name. See `rate_workout` above for how it is resolved (same code path for every
 command). `rate` refuses to replace an Apple rating unless `--override` is given, with the
 same sentence the MCP uses. Missing values print as `-` in tables.
 
@@ -611,7 +612,7 @@ only when a file does not parse. Without a catalog the line says how many types 
 build knows.
 
 Example (`healthaccess doctor` on a copy of `examples/`, the synthetic folder in the
-repo; `healthaccess --dir examples doctor` prints the same):
+repo. `healthaccess --dir examples doctor` prints the same):
 
 ```
 ```
@@ -628,7 +629,7 @@ days      1 files, 0 failed
 catalog   present, parse ok
 profile   present, parse ok
 ecg       0 files, 0 failed
-coverage  223 types in the catalog, 43 with data, 43 exported; this build knows 223 (iOS 27.1)
+coverage  223 types in the catalog, 43 with data, 43 exported. This build knows 223 (iOS 27.1)
           types with data not exported: none
           unknown types with data: none
 clients   Claude Code 2.1.0 on Alex's MacBook Pro (last seen 2026-05-14 06:11Z, 123 calls)
@@ -800,7 +801,7 @@ browser covers all six when "do not challenge for 5 minutes" is ticked):
 
 ```sh
 for p in healthaccess-mcp healthaccess-mcp-darwin-arm64 healthaccess-mcp-darwin-x64 \
-         healthaccess-mcp-linux-x64 healthaccess-mcp-linux-arm64 healthaccess-mcp-win32-x64; do
+         healthaccess-mcp-linux-x64 healthaccess-mcp-linux-arm64 healthaccess-mcp-win32-x64. Do
   npx -y npm@11.21.2 trust github "$p" --file publish-npm.yml \
     --repo leonhardprinz/healthaccess-mcp --allow-publish --yes
   sleep 2

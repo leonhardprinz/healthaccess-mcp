@@ -82,7 +82,7 @@ enum PlanInstaller {
             return
         }
         guard let spec = Sports.spec(plan.sport) else {
-            throw HealthAccessError("sport \(plan.sport) is not one this app knows; an update may know it")
+            throw HealthAccessError("sport \(plan.sport) is not one this app knows. An update may know it")
         }
         if let goal = plan.singleGoal {
             guard !hasSteps else { throw HealthAccessError("a single-goal plan has no warm-up, blocks or cool-down") }

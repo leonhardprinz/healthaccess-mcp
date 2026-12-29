@@ -17,10 +17,11 @@ use crate::util::{fmt_duration, read_to_string, round_to};
 use crate::Result;
 
 /// Fixed sentence one of the "Limits" section.
-pub const LIMIT_UNLOCK: &str = "Health data can only be read while the phone is unlocked, \
-so a workout finished with the phone in the bag exports on the next unlock, not before.";
+pub const LIMIT_UNLOCK: &str = "Apps can read Health data only while the phone is unlocked. \
+If you finish a workout with the phone in your bag, the app exports it the next time you unlock the phone.";
 /// Fixed sentence two of the "Limits" section.
-pub const LIMIT_POOL: &str = "The Watch keeps its own pool length setting; the plan cannot set it.";
+pub const LIMIT_POOL: &str =
+    "The Watch keeps its own pool length setting. A plan cannot change it.";
 
 /// Where a briefing came from.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]

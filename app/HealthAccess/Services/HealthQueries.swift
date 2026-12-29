@@ -47,8 +47,9 @@ extension HealthService {
             ("HKElectrocardiogram", .electrocardiogramType()),
             ("HKHeartbeatSeries", HKSeriesType.heartbeat()),
             ("HKAudiogram", .audiogramSampleType()),
-            // HKVisionPrescription and HKMedicationDoseEvent are share-only: HealthKit throws
-            // NSInvalidArgumentException if an app asks to READ them. Never request them.
+            // HKVisionPrescription and HKMedicationDoseEvent are not in this list: HealthKit throws
+            // NSInvalidArgumentException if an app asks to READ them on the normal sheet. Medications have their own
+            // sheet, one choice per medication (see `requestMedications`).
         ]
         if #available(iOS 18.0, *) {
             list.append(("HKStateOfMind", .stateOfMindType()))
@@ -122,6 +123,26 @@ extension HealthService {
         return try await descriptor.result(for: store)
     }
 
+    /// The same over several windows at once, for example the sleep sessions of a night with a nap: the hours between
+    /// them do not count.
+    func statistics(_ type: HKQuantityType, during windows: [DateInterval], options: HKStatisticsOptions) async throws -> HKStatistics? {
+        guard !windows.isEmpty else { return nil }
+        let descriptor = HKStatisticsQueryDescriptor(predicate: .quantitySample(type: type, predicate: Self.predicate(during: windows)), options: options)
+        return try await descriptor.result(for: store)
+    }
+
+    static func predicate(during windows: [DateInterval]) -> NSPredicate {
+        NSCompoundPredicate(orPredicateWithSubpredicates: windows.map { window($0.start, $0.end) })
+    }
+
+    /// One statistics object per hour of the window that has samples, oldest first.
+    func hourlyStatistics(_ type: HKQuantityType, from: Date, to: Date, options: HKStatisticsOptions) async throws -> [HKStatistics] {
+        let descriptor = HKStatisticsCollectionQueryDescriptor(
+            predicate: .quantitySample(type: type, predicate: Self.window(from, to)), options: options,
+            anchorDate: from, intervalComponents: DateComponents(hour: 1))
+        return try await descriptor.result(for: store).statistics().filter { $0.startDate >= from && $0.startDate < to }
+    }
+
     struct Count: Sendable {
         var count: Int
         var capped: Bool
@@ -150,7 +171,7 @@ extension HealthService {
     /// First and last sample of every sample type this build reads, over all of Health (not just the catalog's
     /// 90 days). Two one-row queries per type, run side by side. Types without samples are left out.
     /// Used to decide which types an old day can have, so years of days are not queried for types that started later.
-    func lifetimeRanges(includeReproductive: Bool) async -> [String: ClosedRange<Date>] {
+    func lifetimeRanges(includeReproductive: Bool, medications: Bool) async -> [String: ClosedRange<Date>] {
         var types: [(String, HKSampleType)] = []
         for spec in HealthTypes.all {
             if !includeReproductive && Self.reproductiveNames.contains(spec.name) { continue }
@@ -159,6 +180,7 @@ extension HealthService {
         for special in Self.specialTypes {
             if let type = special.type as? HKSampleType { types.append((special.name, type)) }
         }
+        if medications, let type = Self.medicationDoseType { types.append((Self.medicationDoseName, type)) }
         let predicate = HKQuery.predicateForSamples(withStart: Self.historyFloor, end: nil, options: [.strictStartDate])
         return await withTaskGroup(of: (String, ClosedRange<Date>)?.self) { group in
             for (name, type) in types {
@@ -274,6 +296,32 @@ extension HealthService {
     func visionPrescriptions(from: Date, to: Date) async throws -> [HKVisionPrescription] {
         let descriptor = HKSampleQueryDescriptor(predicates: [.visionPrescription(Self.window(from, to))], sortDescriptors: [])
         return try await descriptor.result(for: store).sorted { $0.startDate < $1.startDate }
+    }
+
+    // MARK: medications (iOS 26)
+
+    /// The name of the dose events in catalog.json.
+    static let medicationDoseName = "HKMedicationDoseEvent"
+
+    /// nil before iOS 26, where Health has no medications for apps.
+    static var medicationDoseType: HKSampleType? {
+        guard #available(iOS 26.0, *) else { return nil }
+        return .medicationDoseEventType()
+    }
+
+    static var medicationsAvailable: Bool { medicationDoseType != nil }
+
+    /// Apple's own list of the medications in Health, with a switch each. The dose events of the chosen ones become
+    /// readable with them; there is no request for dose events of their own. Asking again shows the list again.
+    @available(iOS 26.0, *)
+    func requestMedications() async throws {
+        try await store.requestPerObjectReadAuthorization(for: .userAnnotatedMedicationType(), predicate: nil)
+    }
+
+    /// The medications this app may read, archived ones included, because old doses point at them.
+    @available(iOS 26.0, *)
+    func medications() async throws -> [HKUserAnnotatedMedication] {
+        try await HKUserAnnotatedMedicationQueryDescriptor().result(for: store)
     }
 
     @available(iOS 26.0, *)

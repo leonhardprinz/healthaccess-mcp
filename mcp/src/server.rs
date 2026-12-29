@@ -192,6 +192,10 @@ pub struct GetDaysParams {
     /// to keep long ranges small; `get_day` always has them.
     #[serde(default)]
     pub sleep_stages: Option<bool>,
+    /// Keep `heart.hr_hourly`, the lowest, mean and highest heart rate of each hour (up to 24 rows per day). Default
+    /// false, to keep long ranges small; `get_day` always has them.
+    #[serde(default)]
+    pub hr_hourly: Option<bool>,
 }
 
 /// Arguments of `rate_workout`.
@@ -450,11 +454,11 @@ fn day_json(day: &Day, groups: Option<&[String]>) -> Value {
     doc
 }
 
-/// Removes `sleep.stages` from day rows and returns how many rows had them.
-fn drop_sleep_stages(rows: &mut [Value]) -> usize {
+/// Removes one long list (`sleep.stages`, `heart.hr_hourly`) from day rows and returns how many rows had it.
+fn drop_list(rows: &mut [Value], group: &str, key: &str) -> usize {
     rows.iter_mut()
-        .filter_map(|row| row.get_mut("sleep").and_then(Value::as_object_mut))
-        .map(|sleep| sleep.remove("stages").is_some())
+        .filter_map(|row| row.get_mut(group).and_then(Value::as_object_mut))
+        .map(|values| values.remove(key).is_some())
         .filter(|&removed| removed)
         .count()
 }
@@ -770,6 +774,8 @@ impl HealthAccessServer {
             "sleep_s": mean(vitals.iter().map(|v| v.sleep_s)),
             "steps": mean(vitals.iter().map(|v| v.steps)),
             "body_mass_kg": mean(vitals.iter().map(|v| v.body_mass_kg)),
+            "sleep_hr_avg": mean(vitals.iter().map(|v| v.sleep_hr_avg)),
+            "sleep_hrv_sdnn_ms": mean(vitals.iter().map(|v| v.sleep_hrv_sdnn_ms)),
         });
         Ok(json!({
             "days": days,
@@ -819,7 +825,12 @@ impl HealthAccessServer {
         let stages_left_out = if p.sleep_stages.unwrap_or(false) {
             0
         } else {
-            drop_sleep_stages(&mut rows)
+            drop_list(&mut rows, "sleep", "stages")
+        };
+        let hours_left_out = if p.hr_hourly.unwrap_or(false) {
+            0
+        } else {
+            drop_list(&mut rows, "heart", "hr_hourly")
         };
         Ok(json!({
             "from": from, "to": to, "count": rows.len(),
@@ -827,6 +838,9 @@ impl HealthAccessServer {
             "days": rows,
             "sleep_stages_left_out": (stages_left_out > 0).then(|| format!(
                 "sleep.stages left out of {stages_left_out} day(s); pass sleep_stages true, or get_day for one night"
+            )),
+            "hr_hourly_left_out": (hours_left_out > 0).then(|| format!(
+                "heart.hr_hourly left out of {hours_left_out} day(s); pass hr_hourly true, or get_day for one day"
             )),
             "unreadable": unreadable_out(&unreadable),
             "note": if rows.is_empty() && unreadable.is_empty() { Some("no days/<date>.json in this range; the app writes them from v0.4 on") } else { None },
@@ -897,7 +911,7 @@ impl HealthAccessServer {
 
     #[tool(
         name = "get_vitals",
-        description = "Resting heart rate, HRV, sleep, weight, steps, VO2max and blood pressure by day for the last N days, with simple averages.",
+        description = "Resting heart rate, HRV, sleep, heart rate and HRV during sleep, weight, steps, VO2max and blood pressure by day for the last N days, with simple averages.",
         annotations(title = "Get vitals", read_only_hint = true, idempotent_hint = true)
     )]
     fn get_vitals(
@@ -929,7 +943,7 @@ impl HealthAccessServer {
 
     #[tool(
         name = "get_day",
-        description = "Everything Health holds for one day, in groups: activity (rings, steps, distances, energy, physical effort), heart (resting, HRV, VO2max, events), respiratory, sleep (totals, sessions and every stage interval with its start and end), body, blood, mobility, hearing, nutrition, mind, symptoms, cycle, medications, hygiene, uv, wheelchair, audiogram, vision. Only groups with data are present.",
+        description = "Everything Health holds for one day, in groups: activity (rings, steps, distances, energy, physical effort), heart (resting, HRV, VO2max, events, heart rate by hour), respiratory, sleep (totals, sessions, every stage interval with its start and end, heart rate and HRV during sleep), body, blood, mobility, hearing, nutrition, mind, symptoms, cycle, medications (each dose with name, status and time), hygiene, uv, wheelchair, audiogram, vision. Only groups with data are present.",
         annotations(title = "Get day", read_only_hint = true, idempotent_hint = true)
     )]
     fn get_day(
@@ -941,7 +955,7 @@ impl HealthAccessServer {
 
     #[tool(
         name = "get_days",
-        description = "The day files of a date range (at most 366 days), oldest first, optionally reduced to the groups you name, so you can follow sleep, resting heart rate or rings over time in one call. Each night's stage intervals (sleep.stages) are left out unless you pass sleep_stages true; get_day always has them.",
+        description = "The day files of a date range (at most 366 days), oldest first, optionally reduced to the groups you name, so you can follow sleep, resting heart rate or rings over time in one call. Each night's stage intervals (sleep.stages) and the heart rate by hour (heart.hr_hourly) are left out unless you pass sleep_stages or hr_hourly true; get_day always has them.",
         annotations(title = "Get days", read_only_hint = true, idempotent_hint = true)
     )]
     fn get_days(
@@ -962,7 +976,7 @@ impl HealthAccessServer {
 
     #[tool(
         name = "get_profile",
-        description = "The athlete's characteristics as Health has them: age and birth year, biological sex, blood type, wheelchair use, move mode, skin type.",
+        description = "The athlete's characteristics as Health has them: age and birth year, biological sex, blood type, wheelchair use, move mode, skin type, and the medications they chose to share (name, form, codes).",
         annotations(title = "Get profile", read_only_hint = true, idempotent_hint = true)
     )]
     fn get_profile(&self) -> Result<CallToolResult, ErrorData> {

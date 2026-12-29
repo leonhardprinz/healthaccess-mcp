@@ -1,0 +1,35 @@
+Apple lässt deine KI nicht an die Daten deiner Watch. Diese App schon.
+
+Health Access schreibt deine Trainings und täglichen Gesundheitsdaten als JSON in einen Ordner, den du auswählst. Mehr macht sie nicht. Deine KI liest den Ordner, über den MCP-Server oder einfach als Dateien. Schreibt sie dir einen Trainingsplan, bringt ihn ein Tipp auf deine Watch. Mit „Automatic“ geht es ganz ohne.
+
+Die App selbst ist auf Englisch. Mit deiner KI redest du, wie du willst.
+
+DAS LANDET IM ORDNER
+- Jedes Training aus Apple Health: Runden, Zwischenzeiten, Puls, beim Schwimmen Züge und SWOLF, dazu die Anstrengung, nach der deine Watch fragt.
+- Eine Datei pro Tag: Schlaf, Ruhepuls, HRV, VO2max, Gewicht, Schritte, Medikamente und alles, was du sonst freigibst.
+- Eine kurze Zusammenfassung, die deine KI zuerst lesen kann, und eine Liste, was exportiert wurde.
+
+FÜR WEN
+- Du hast eine Apple Watch und eine KI als Coach (Claude, ChatGPT, Cursor, ein lokales Modell). Sie soll deine echten Einheiten sehen und nicht nur, was du ihr eintippst.
+- Du trainierst dich selbst, im Becken, auf dem Rudergerät oder auf der Straße, und willst einen Coach, der jede Einheit kennt.
+- Du willst deine Gesundheitsdaten nicht auf einem fremden Server haben. Der Ordner gehört dir und liegt dort, wo du schon Speicher hast: iCloud Drive, ein Netzlaufwerk oder nur auf dem iPhone. Google Drive lässt sich auf dem iPhone nicht als Ordner auswählen. Dafür gibt es den Cloud-Upload in der App, auch für WebDAV (Nextcloud, ein NAS) und S3-Speicher.
+- Du hast einen Menschen als Coach. Teile den Ordner, und er sieht die echten Zwischenzeiten.
+
+PLÄNE ZURÜCK AUF DIE WATCH
+Deine KI schreibt die Einheit als kleine Datei. Der Tab „Import“ macht daraus ein eigenes Training, mit den Namen der Abschnitte am Handgelenk und zu der Zeit, die im Plan steht. Laufen, Gehen, Wandern, Radfahren, Schwimmen, Rudern, HIIT und mehr.
+
+SO VERBINDEST DU DEINE KI
+Am Computer reicht ein Befehl: npx -y healthaccess-mcp. Er findet den Ordner selbst. Die App kopiert dir eine Nachricht für deine KI und zeigt dir, wenn die Verbindung steht. Elf Ideen für Fragen sind dabei, vom Wochenrückblick bis zum Plan für die nächste Woche.
+
+DATENSCHUTZ
+Kein Konto, kein Server von uns. Deine Gesundheitsdaten gehen nur in deinen Ordner und, wenn du den Cloud-Upload einschaltest, vom iPhone direkt in deinen eigenen Speicher. Nutzungsstatistiken sind aus. Schaltest du sie ein, sind es Namen von Ereignissen und Zahlen, nie ein Gesundheitswert, ein Dateiname oder ein Pfad. „What left this phone“ in den Einstellungen zeigt jede Anfrage, die die App gesendet hat.
+Was du mit einer KI teilst und was sie dir antwortet, bleibt zwischen dir und dieser KI.
+
+EHRLICHE GRENZEN
+Apple gibt Gesundheitsdaten nur frei, wenn das iPhone entsperrt ist. Ein Training mit dem iPhone in der Tasche wird also beim nächsten Entsperren exportiert. Und die Beckenlänge stellst du an der Watch ein, ein Plan kann das nicht.
+
+In der App gibt es keine Diagramme. Die Daten sind für deine KI, darum steckt die Arbeit in den Dateien, im MCP-Server und in der Anleitung.
+
+Kostenlos. Ein freiwilliger In-App-Kauf entfernt die Support-Karte oder spendiert dem Entwickler einen Kaffee.
+
+Anleitung (Englisch): healthaccessmcp.com

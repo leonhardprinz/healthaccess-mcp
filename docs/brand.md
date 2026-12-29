@@ -78,7 +78,7 @@ The app is a gauge you glance at, not a place you spend time. Every tab has one 
 **Principles**
 - **Zero-tap default path.** Export, index and briefing update in the background. Each tab shows a state, not a to-do list.
 - **No charts.** The AI is the user of the data; the app shows states, folders and lists. No illustrations, no card-in-card.
-- **One warm color, reserved.** Everything is ink and two blues. The status tile is the mark's blue `#0D366B` with a green check when everything is done; it turns the warm signal (`#E8632B`) *only* when the user is needed: a plan waiting, a folder or permission missing. When nothing is warm, nothing needs you.
+- **One warm color, reserved.** Everything is ink and two blues. The status tile is the mark's blue `#0D366B` with a green check when everything is done; it turns warm (`#B8420F`, a darker signal, so white text has enough contrast) *only* when the user is needed: a plan waiting, a folder or permission missing. When nothing is warm, nothing needs you.
 - **Quiet motion.** One animation: the mark draws itself, heartbeat to arrow, while a sync runs (≈1.2 s per pass). Honors Reduce Motion.
 - **States are facts.** "Up to date." "Waiting for unlock." "Sync failed." "On your Watch for Wed 17:30." Never "Oops", never "Success!".
 

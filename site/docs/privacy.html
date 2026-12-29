@@ -19,6 +19,7 @@
 <link rel="stylesheet" href="/style.css">
 </head>
 <body class="doc">
+<a class="skip" href="#main">Skip to the content</a>
 <div class="wrap">
 <nav class="top">
   <a class="brand" href="/"><svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#0D366B"/><g fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" transform="translate(9.6 9.6) scale(0.7)"><path d="M6 34 H20 L26 20 L34 48 L40 34 H52"/><path d="M46 26 L56 34 L46 42"/></g></svg>Health Access <span>MCP</span></a>
@@ -39,13 +40,13 @@
   <p class="answer">Into the folder you picked. From app version 1.1.0, it also goes to a drive you connect, if you switch on Cloud upload. There's no server of mine to send it to and no account to tie it to. The app has a screen called "What left this phone". It stays empty unless you turn usage statistics on, use Cloud upload or ask for a planned drive (OneDrive or Box). Usage statistics send only the events listed below, and they never contain a health value.</p>
 </header>
 
-<main>
+<main id="main">
 <h2>What it doesn't have</h2>
 <ul>
   <li><b>There's no server.</b> None of my code runs anywhere except on your phone and your computer. The MCP server is a program on your Mac that reads a folder, and it doesn't listen for any connections.</li>
   <li><b>There's no account.</b> You don't sign up for anything, so there's no account data that could leak, be sold or get lost.</li>
   <li><b>It can't write to Apple Health.</b> The app only asks to read, and only the types you tick. Plans go to the Watch through WorkoutKit, which is a separate permission and doesn't touch your health records.</li>
-  <li><b>Usage statistics are off by default.</b> They stay off until you turn them on in Settings. No SDK in the app is configured to track you, and there's no advertising identifier and no crash reporting that carries data.</li>
+  <li><b>Usage statistics are off by default.</b> They stay off until you turn them on, in Settings or on the last screen of the setup, which asks once (from app version 1.1.7). No SDK in the app is configured to track you, and there's no advertising identifier and no crash reporting that carries data.</li>
 </ul>
 
 <h2>What leaves the phone</h2>
@@ -105,10 +106,10 @@
 
 <footer class="site">
   <div class="cols">
-    <div><h4>Connect an AI</h4><ul><li><a href="/docs/claude-code">Claude Code</a></li><li><a href="/docs/claude-desktop">Claude Desktop</a></li><li><a href="/docs/cursor">Cursor</a></li><li><a href="/docs/chatgpt">ChatGPT</a></li><li><a href="/docs/local-models">Local models</a></li></ul></div>
-    <div><h4>Reference</h4><ul><li><a href="/docs/files">The folder is the API</a></li><li><a href="/docs/plans">Plans and Put on Watch</a></li><li><a href="/docs/cloud">Cloud upload</a></li><li><a href="/docs/prompts">Ideas for your AI</a></li><li><a href="/ref/mcp.md">Tool reference</a></li><li><a href="/ref/schema.md">Data contract</a></li></ul></div>
-    <div><h4>For AIs</h4><ul><li><a href="/llms.txt">llms.txt</a></li><li><a href="/llms-full.txt">llms-full.txt</a></li><li><a href="https://www.npmjs.com/package/healthaccess-mcp">npm package</a></li></ul></div>
-    <div><h4>About</h4><ul><li><a href="/docs/privacy">Privacy, explained</a></li><li><a href="/privacy-policy">Privacy policy</a></li><li><a href="/support">Support</a></li><li><a href="/docs/compare">How it compares</a></li><li><a href="/docs/faq">Questions and answers</a></li><li><a href="/docs/health-auto-export-alternative">Alternative to Health Auto Export</a></li></ul></div>
+    <div><h2>Connect an AI</h2><ul><li><a href="/docs/claude-code">Claude Code</a></li><li><a href="/docs/claude-desktop">Claude Desktop</a></li><li><a href="/docs/cursor">Cursor</a></li><li><a href="/docs/chatgpt">ChatGPT</a></li><li><a href="/docs/local-models">Local models</a></li></ul></div>
+    <div><h2>Reference</h2><ul><li><a href="/docs/files">The folder is the API</a></li><li><a href="/docs/plans">Plans and Put on Watch</a></li><li><a href="/docs/cloud">Cloud upload</a></li><li><a href="/docs/prompts">Ideas for your AI</a></li><li><a href="/ref/mcp.md">Tool reference</a></li><li><a href="/ref/schema.md">Data contract</a></li></ul></div>
+    <div><h2>For AIs</h2><ul><li><a href="/llms.txt">llms.txt</a></li><li><a href="/llms-full.txt">llms-full.txt</a></li><li><a href="https://www.npmjs.com/package/healthaccess-mcp">npm package</a></li></ul></div>
+    <div><h2>About</h2><ul><li><a href="/docs/privacy">Privacy, explained</a></li><li><a href="/privacy-policy">Privacy policy</a></li><li><a href="/support">Support</a></li><li><a href="/docs/compare">How it compares</a></li><li><a href="/docs/faq">Questions and answers</a></li><li><a href="/docs/health-auto-export-alternative">Alternative to Health Auto Export</a></li></ul></div>
   </div>
   <p class="fine">Health Access MCP is made by Prinz Technology Consultancy, svetovanje na področju informacijskih tehnologij d.o.o. (Prinz Tech Consulting), Dunajska cesta 33, 1000 Ljubljana, Slovenia. Registration number 7326106000, VAT ID SI86067494, contact@prinz-tc.com. The source is on <a href="https://github.com/leonhardprinz/healthaccess-mcp">GitHub</a> under the MIT licence. Apple, Apple Watch, Apple Health and HealthKit are trademarks of Apple Inc.; this project is not affiliated with Apple.</p>
 </footer>

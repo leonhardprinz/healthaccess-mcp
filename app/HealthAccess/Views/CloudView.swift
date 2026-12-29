@@ -9,12 +9,12 @@ struct CloudSection: View {
             Section {
                 ForEach(model.cloud.kinds) { kind in
                     NavigationLink { CloudView(kind: kind) } label: {
-                        HStack {
+                        AdaptiveRow {
                             VStack(alignment: .leading, spacing: 2) {
                                 CloudName(kind: kind)
                                 if let covers = kind.covers { Text(covers).font(.footnote).foregroundStyle(.secondary) }
                             }
-                            Spacer()
+                            Spacer().hiddenWithLargeText()
                             Text(CloudCopy.short(model.cloud.state(kind))).foregroundStyle(.secondary)
                         }
                     }
@@ -25,7 +25,7 @@ struct CloudSection: View {
                     let asked = model.results[key]?.kind == .done || DriveInterest.wasSent(kind)
                     let canAsk = model.usageStatisticsAvailable && !asked
                     Button { model.requestDriveInterest(kind) } label: {
-                        HStack {
+                        AdaptiveRow {
                             VStack(alignment: .leading, spacing: 2) {
                                 CloudName(kind: kind)
                                 Text(asked ? "Not ready yet. You asked for it."
@@ -33,7 +33,7 @@ struct CloudSection: View {
                                      : "Not ready in this version.")
                                     .font(.footnote).foregroundStyle(.secondary)
                             }
-                            Spacer()
+                            Spacer().hiddenWithLargeText()
                             Text(asked ? "Asked" : "Soon").foregroundStyle(.secondary)
                         }
                         .contentShape(Rectangle())

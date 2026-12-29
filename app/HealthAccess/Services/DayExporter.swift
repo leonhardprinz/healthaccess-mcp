@@ -234,6 +234,9 @@ struct DayContext: Sendable {
         } else {
             g["hr"] = JSONBuilder.null
         }
+        // By hour, so a spike at night can be told from one at noon (issue #5). Hours without a reading are left out.
+        let hours = await hourlyHeartRate()
+        if !hours.isEmpty { g["hr_hourly"] = hours }
         g["hrv_sdnn_ms"] = JSONBuilder.value(await average("HeartRateVariabilitySDNN"))
         if let rmssd = await average("HeartRateVariabilityRMSSD") { g["hrv_rmssd_ms"] = rmssd }
         g["recovery_1min_bpm"] = JSONBuilder.value(await latest("HeartRateRecoveryOneMinute"))
@@ -295,22 +298,37 @@ struct DayContext: Sendable {
         }
         g["stages"] = stages
         g["wrist_temperature_c"] = JSONBuilder.value(await latest("AppleSleepingWristTemperature"))
-        // Respiratory rate and SpO2 inside the sleep sessions.
-        if let first = sessions.first?["start"] as? String, let last = sessions.last?["end"] as? String,
-           let from = HealthAccessJSON.date(first), let to = HealthAccessJSON.date(last) {
-            g["respiratory_rate_sleep"] = JSONBuilder.value(await averageBetween("RespiratoryRate", from, to))
-            g["spo2_sleep"] = JSONBuilder.value(await averageBetween("OxygenSaturation", from, to))
-        } else {
-            g["respiratory_rate_sleep"] = JSONBuilder.null
-            g["spo2_sleep"] = JSONBuilder.null
-        }
+        // Heart rate, HRV, respiratory rate and SpO2 inside the sleep sessions. The hours between a night and a nap are left
+        // out: the day's own heart rate would drown the sleeping one (issue #5).
+        let windows = night.windows
+        let hr = await asleep("HeartRate", windows, [.discreteMin, .discreteAverage])
+        g["hr_avg"] = JSONBuilder.value(hr.avg)
+        g["hr_min"] = JSONBuilder.value(hr.min)
+        g["hrv_sdnn_ms"] = JSONBuilder.value(await asleep("HeartRateVariabilitySDNN", windows, .discreteAverage).avg)
+        g["respiratory_rate_sleep"] = JSONBuilder.value(await asleep("RespiratoryRate", windows, .discreteAverage).avg)
+        g["spo2_sleep"] = JSONBuilder.value(await asleep("OxygenSaturation", windows, .discreteAverage).avg)
         return g
     }
 
-    private func averageBetween(_ name: String, _ from: Date, _ to: Date) async -> Double? {
+    private func asleep(_ name: String, _ windows: [DateInterval], _ options: HKStatisticsOptions) async -> (min: Double?, avg: Double?) {
         guard let (type, export) = quantity(name),
-              let q = try? await health.statistics(type, from: from, to: to, options: .discreteAverage)?.averageQuantity() else { return nil }
-        return export.value(q)
+              let stats = try? await health.statistics(type, during: windows, options: options) else { return (nil, nil) }
+        return (stats.minimumQuantity().map(export.value), stats.averageQuantity().map(export.value))
+    }
+
+    /// `[{hour, start, min, avg, max}]`: the local hour of the day's time zone and its start in UTC, which tells the two
+    /// 2 o'clock hours apart when the clocks go back.
+    private func hourlyHeartRate() async -> [JSONObject] {
+        guard let (type, export) = quantity("HeartRate"),
+              let hours = try? await health.hourlyStatistics(type, from: start, to: end, options: [.discreteMin, .discreteAverage, .discreteMax]) else { return [] }
+        return hours.compactMap { hour in
+            guard let avg = hour.averageQuantity() else { return nil }
+            return ["hour": calendar.component(.hour, from: hour.startDate),
+                    "start": HealthAccessJSON.string(hour.startDate),
+                    "min": JSONBuilder.value(hour.minimumQuantity().map(export.value)),
+                    "avg": JSONBuilder.value(export.value(avg)),
+                    "max": JSONBuilder.value(hour.maximumQuantity().map(export.value))]
+        }
     }
 
     func body() async -> JSONObject? {
@@ -429,18 +447,18 @@ struct DayContext: Sendable {
                     ["at": HealthAccessJSON.string(mood.startDate),
                      "kind": mood.kind == .dailyMood ? "daily_mood" : "momentary_emotion",
                      "valence": JSONBuilder.round(mood.valence, 2),
-                     "valence_class": "\(mood.valenceClassification)",
-                     "labels": mood.labels.map { "\($0)" },
-                     "associations": mood.associations.map { "\($0)" }]
+                     "valence_class": HealthWords.word(mood.valenceClassification.rawValue, HealthWords.valence),
+                     "labels": mood.labels.map { HealthWords.word($0.rawValue, HealthWords.moodLabel) },
+                     "associations": mood.associations.map { HealthWords.word($0.rawValue, HealthWords.moodAssociation) }]
                 }
             }
             if typesWithData == nil || typesWithData?.contains("HKScoredAssessmentGAD7") == true,
                let gad7 = try? await health.gad7(from: start, to: end) {
-                assessments += gad7.map { ["kind": "gad7", "score": $0.score, "risk": "\($0.risk)", "at": HealthAccessJSON.string($0.startDate)] }
+                assessments += gad7.map { ["kind": "gad7", "score": $0.score, "risk": HealthWords.word($0.risk.rawValue, HealthWords.gad7Risk), "at": HealthAccessJSON.string($0.startDate)] }
             }
             if typesWithData == nil || typesWithData?.contains("HKScoredAssessmentPHQ9") == true,
                let phq9 = try? await health.phq9(from: start, to: end) {
-                assessments += phq9.map { ["kind": "phq9", "score": $0.score, "risk": "\($0.risk)", "at": HealthAccessJSON.string($0.startDate)] }
+                assessments += phq9.map { ["kind": "phq9", "score": $0.score, "risk": HealthWords.word($0.risk.rawValue, HealthWords.phq9Risk), "at": HealthAccessJSON.string($0.startDate)] }
             }
         }
         g["state_of_mind"] = states.isEmpty ? JSONBuilder.null : states
@@ -479,17 +497,17 @@ struct DayContext: Sendable {
     }
 
     func medications() async -> [JSONObject]? {
-        guard #available(iOS 26.0, *), typesWithData?.contains("HKMedicationDoseEvent") == true,
+        guard #available(iOS 26.0, *), typesWithData?.contains(HealthService.medicationDoseName) == true,
               let events = try? await health.medicationDoseEvents(from: start, to: end), !events.isEmpty else { return nil }
+        let known = (try? await health.medications()) ?? []
         return events.map { event in
-            ["concept_id": "\(event.medicationConceptIdentifier)",
-             "at": HealthAccessJSON.string(event.startDate),
-             "scheduled_for": JSONBuilder.value(event.scheduledDate),
-             "status": "\(event.logStatus)",
-             "schedule": "\(event.scheduleType)",
-             "dose": JSONBuilder.value(event.doseQuantity),
-             "scheduled_dose": JSONBuilder.value(event.scheduledDoseQuantity),
-             "unit": event.unit.unitString]
+            let match = known.first { $0.medication.identifier == event.medicationConceptIdentifier }
+            return MedicationDose(
+                name: match?.medication.displayText, nickname: match?.nickname, form: match?.medication.generalForm.rawValue,
+                codes: match?.medication.relatedCodings.map { MedicationDose.Code(system: $0.system, code: $0.code) } ?? [],
+                at: event.startDate, scheduledFor: event.scheduledDate, status: event.logStatus.rawValue,
+                schedule: event.scheduleType.rawValue, dose: event.doseQuantity, scheduledDose: event.scheduledDoseQuantity,
+                unit: event.unit.unitString).json
         }
     }
 
@@ -525,7 +543,7 @@ struct DayContext: Sendable {
                     point.tests.map { test -> JSONObject in
                         ["frequency_hz": JSONBuilder.round(point.frequency.doubleValue(for: .hertz()), 0),
                          "sensitivity_db": JSONBuilder.round(test.sensitivity.doubleValue(for: .decibelHearingLevel()), 1),
-                         "side": "\(test.side)", "conduction": "\(test.type)", "masked": test.masked]
+                         "side": HealthWords.word(test.side.rawValue, ["left", "right"], first: 0), "conduction": HealthWords.word(test.type.rawValue, ["air"], first: 0), "masked": test.masked]
                     }
                 }
             }

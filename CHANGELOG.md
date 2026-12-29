@@ -2,6 +2,33 @@
 
 Versions are one number for everything: the app's `MARKETING_VERSION`, the Rust crates and the npm packages (`scripts/bump-version.sh`). The app's build number counts up on its own. Dates are Europe/Ljubljana.
 
+## 1.1.7 (app build 44, app and server), 2026-12-29: medications, heart rate during sleep and by hour, and moods in words
+
+### New
+- **Medications, with names** ([issue #3](https://github.com/leonhardprinz/healthaccess-mcp/issues/3), reported by nnslvp). Settings → What gets exported → Medications opens Apple's own list, one switch per medication. The day file's `medications.entries` then has every dose of the chosen ones: `name`, `nickname`, `form`, `codes` (RxNorm), `at`, `scheduled_for`, `status` (`taken`, `skipped`, `snoozed`, `not_interacted`, `notification_not_sent`, `not_logged`), `schedule` (`scheduled`, `as_needed`), `dose`, `scheduled_dose` and `unit`. `profile.json` lists the medications themselves, also the archived ones. The docs listed medications since 0.4, but Health never got the request, so no day file had them. `catalog.json` now has a row `HKMedicationDoseEvent`, with a note while nobody has been asked. Needs iOS 26.
+- **Heart rate and HRV during sleep** ([issue #5](https://github.com/leonhardprinz/healthaccess-mcp/issues/5), asked for by nnslvp): `sleep.hr_avg`, `sleep.hr_min` and `sleep.hrv_sdnn_ms`, over the sleep sessions of the day. The hours between a night and a nap do not count. `get_vitals` has them as `sleep_hr_avg`, `sleep_hr_min` and `sleep_hrv_sdnn_ms`, with averages.
+- **Heart rate by hour** (issue #5): `heart.hr_hourly`, up to 24 rows of `hour`, `start`, `min`, `avg`, `max`. Hours without a reading are left out. `get_day` has them. `get_days` leaves them out unless you pass `hr_hourly: true`.
+- **One question at the end of the setup:** share usage statistics or not. "Don't share" is the main button and leaves them off, as before. People who have set the app up are not asked.
+- **Apple's rating prompt**, after the second plan that went onto the Watch and stayed there, at most once in four months. iOS decides whether it shows.
+
+### Fixed
+- **Moods, assessments and audiograms are words.** The day file had `HKStateOfMindLabel(rawValue: 17)` where it should say `happy`: the same for associations, `valence_class`, the risk of GAD-7 and PHQ-9 and an audiogram's side.
+- **Breathing rate and SpO2 during sleep** covered everything from the start of the night to the end of the last nap. They now cover the sleep sessions only.
+- Once after the update, the app checks every day file again and rewrites the ones that change.
+
+### Easier to read and use
+- **"Pick a different folder" in the setup offers cloud drives too.** It used to open Apple's folder picker only, although the text below it named the cloud drives.
+- **Plain English everywhere:** the app, the website, the App Store page and the docs. Short sentences, one word for one thing.
+- **Very large text works.** Buttons and icons go one below the other. Before, the text got so narrow that words broke.
+- **VoiceOver:** the setup screens have headings, VoiceOver reads the step ("Step 2 of 5"), and decorative icons are silent.
+- **Contrast:** the orange tile is darker, and Settings shows link addresses in a readable grey.
+- **"See parts" is a button** like the ones next to it. It used to look like a list row.
+- **Website:** a skip link, a visible keyboard focus and darker small labels.
+
+### For developers
+- `HealthWords.swift` holds the words, checked against Apple's enums in `DayFiles117Tests`. `HealthStoreTests` writes a night, a nap and a mood into the simulator's Health and reads the day file back. It needs a tap on Apple's sheet, so it runs only with `TEST_RUNNER_HEALTH_STORE=1`.
+- Dose events are never part of the normal permission request: HealthKit throws if they are.
+
 ## 1.1.6 (app build 43, app and server), 2026-12-28: small nutrient amounts, and days that failed to load
 
 ### Fixed

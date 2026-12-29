@@ -219,15 +219,16 @@ enum FolderPickerCopy {
     /// iOS greys out a storage app in the folder picker unless that app lets other apps open its folders.
     /// Google Drive and OneDrive do not (seen on iOS 27.2 with 1.0.5), and no setting on the phone changes it.
     /// Under the buttons of the onboarding's folder step: the way for someone whose storage cannot be picked.
-    static var onboarding: String {
+    /// `button` is the title of the button above the text, so the text names what the person sees.
+    static func onboarding(button: String) -> String {
         // Name only the drives this build can really upload to.
         let drives = CloudConfig.shared.kinds.filter { $0.access == .signIn }.map(\.name)
         guard !drives.isEmpty else {
-            return "Google Drive or OneDrive? You can't pick them as a folder, because they don't let other apps open their folders. Use iCloud Drive. Or tap Pick folder and choose \"\(FolderChoiceCopy.drivesTitle)\" to upload to your own server."
+            return "Google Drive or OneDrive? You can't pick them as a folder, because they don't let other apps open their folders. Use iCloud Drive. Or tap \(button) and choose \"\(FolderChoiceCopy.drivesTitle)\" to upload to your own server."
         }
         let them = drives.count == 1 ? "it" : "them"
         let they = drives.count == 1 ? "it doesn't" : "they don't"
-        return "\(Format.list(drives))? You can't pick \(them) as a folder, because \(they) let other apps open \(drives.count == 1 ? "its" : "their") folders. Tap Pick folder and choose \"\(FolderChoiceCopy.drivesTitle)\". Health Access then uploads your files to \(them)."
+        return "\(Format.list(drives))? You can't pick \(them) as a folder, because \(they) let other apps open \(drives.count == 1 ? "its" : "their") folders. Tap \(button) and choose \"\(FolderChoiceCopy.drivesTitle)\". Health Access then uploads your files to \(them)."
     }
 
     static var greyedOut: String {

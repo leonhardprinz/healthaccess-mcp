@@ -69,6 +69,9 @@ enum SleepNights {
 
         var samples: [Sample] { sessions.flatMap(\.samples) }
 
+        /// The sessions as time windows: what "during sleep" means for heart rate, breathing and SpO2.
+        var windows: [DateInterval] { sessions.map { DateInterval(start: $0.start, end: max($0.start, $0.end)) } }
+
         /// Every interval of the night as Health recorded it, oldest first: the chosen source's stages, plus time in bed
         /// from another source. Gaps stay gaps and in-bed records stay apart from stages (issue #1).
         var intervals: [Sample] {

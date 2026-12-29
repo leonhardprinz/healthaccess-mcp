@@ -4,15 +4,15 @@ Written for an AI that has to install and use Health Access MCP without reading 
 
 ## 1. What it is
 
-Health Access is middleware. It does the one thing Apple requires a phone app for, writing your workouts and vitals as JSON into a folder you pick, and then it gets out of the way. Your AI reads that folder, through the MCP or just as files. If it writes you a plan, one tap puts it on your Watch.
+Health Access is middleware: a small app between Apple Health and your AI. Apple lets only an app on your phone read Health data. So this app writes your workouts and daily health data as JSON files into a folder you pick. Your AI reads that folder, through the MCP server or as plain files. If your AI writes a workout plan, one tap puts it on your Watch. With Automatic on, you don't tap at all.
 
 Three parts:
 
 - The iPhone app, "Health Access" (iOS 17 or later). Three tabs: Export (reads HealthKit, writes `workouts/*.json`, `days/*.json`, `index.json`, `briefing.md`, `catalog.json`, `profile.json` into a folder the user picked), Import (puts AI-written workout plans onto the Apple Watch through WorkoutKit, by a tap or automatically, and writes `plans/*.status.json`), Settings. No server, no account. Free on the App Store since 2026-11-13: https://apps.apple.com/app/id6831916470
-- `healthaccess-mcp`, an MCP server over stdio (Rust, MIT). Reads the folder, writes `plans/<id>.json`, a small presence file under `mcp/clients/` and the two rating fields of a workout, nothing else. Thirteen tools, eleven prompts, three resources. Live on npm (1.1.0) and in the official MCP registry.
+- `healthaccess-mcp`, an MCP server over stdio (Rust, MIT). Reads the folder, writes `plans/<id>.json`, a small presence file under `mcp/clients/` and the two rating fields of a workout, nothing else. Thirteen tools, eleven prompts, three resources. Live on npm and in the official MCP registry.
 - `healthaccess`, a command line with the same views (`list`, `show`, `summary`, `rate`, `plan push|status|list`, `day`, `days`, `catalog`, `profile`, `ecgs`, `briefing`, `prompts`, `doctor`). Live, in the same npm package: `npx -y -p healthaccess-mcp healthaccess <command>`.
 
-The folder is one the athlete picks in the iOS folder picker: iCloud Drive, SMB/NAS or On My iPhone. The picker only offers storage apps that let other apps open their folders. Google Drive and OneDrive can't be picked on an iPhone: they don't let other apps open their folders, they show up greyed out, and no setting on the phone changes that (seen on iOS 27.2). Other storage apps work only if they allow it. From app version 1.1.0 there is a second way, Cloud upload (Settings): the app uploads a copy of the folder itself to Google Drive (sign-in with access only to files the app creates; a new folder "Health Access" at the top level of My Drive, which the user may move), to any WebDAV server or to S3-compatible storage. The copy carries README.md for an AI that reads the drive through a connector. Plans come back: on WebDAV and S3 as files in plans/, on Google Drive through plans/inbox.json, a file the app created and the AI edits. OneDrive and Box are planned. The one rule: the computer where the AI runs must see the same folder. The server finds it on its own (section 4); `--dir` names it when the search does not.
+The folder is one the athlete picks in the iOS folder picker: iCloud Drive, SMB/NAS or On My iPhone. The picker only offers storage apps that let other apps open their folders. Google Drive and OneDrive can't be picked on an iPhone: they don't let other apps open their folders, they show up greyed out, and no setting on the phone changes that (seen on iOS 27.2). Other storage apps work only if they allow it. From app version 1.1.0 there is a second way, Cloud upload (Settings): the app uploads a copy of the folder itself to Google Drive (sign-in with access only to files the app creates; a new folder "Health Access" at the top level of My Drive, which the user may move), to any WebDAV server or to S3-compatible storage. The copy carries README.md for an AI that reads the drive through a connector. Plans come back: on WebDAV and S3 as files in plans/, on Google Drive through plans/inbox.json, a file the app created and the AI edits. OneDrive and Box are planned. The one rule: the computer where the AI runs must see the same folder. The server finds it on its own (section 4). `--dir` names it when the search does not.
 
 A Claude Code plugin (the server plus the eleven prompts as skills) installs from this repository: `claude plugin marketplace add leonhardprinz/healthaccess-mcp`, then `claude plugin install healthaccess-mcp@healthaccess`. What is planned, not live, as of 2026-11-17: a listing in Anthropic's plugin directory, a Homebrew tap and a crates.io package. The source is public (MIT): https://github.com/leonhardprinz/healthaccess-mcp
 
@@ -57,7 +57,7 @@ From source instead (Rust stable 1.99 or newer, repository access): `cargo insta
 
 The server finds the Health Access folder on its own. Resolution order: `--dir` on the command line, the environment variable `HEALTHACCESS_DIR`, `dir` in `~/.config/healthaccess/config.toml`, then a search: iCloud Drive first (`~/Library/Mobile Documents/com~apple~CloudDocs` on a Mac, `%USERPROFILE%\iCloudDrive` on Windows), then the other file providers (`~/Library/CloudStorage/*`, `~/Dropbox`, `~/Google Drive`, `~/OneDrive*`, `~/Box`), then `~/Documents`. A Health Access folder is a directory with an `index.json` of schema `healthaccess.index.v1` and a `workouts/` directory. When several exist, the server does not guess (one could be a folder someone else shared): it lists them and stops, and `--dir`, `HEALTHACCESS_DIR` or `dir` in the config picks one.
 
-`npx -y healthaccess-mcp --check` prints the folder and where it came from ("found on this computer", "--dir", "config.toml"). If it finds nothing, ask the user where the folder is and pass `--dir "<absolute path>"`. From 1.0.4 the server itself starts without a folder: every tool then answers with what is missing (the app has not synced yet, or the folder is somewhere the search does not look) and it looks again on every call, so nothing has to be restarted after the first sync. The app's setup message names the folder and, for iCloud Drive, its usual Mac path. Check a folder by hand with `ls "<folder>/workouts"`; on iCloud Drive, opening the folder in Finder downloads files that are only in the cloud.
+`npx -y healthaccess-mcp --check` prints the folder and where it came from ("found on this computer", "--dir", "config.toml"). If it finds nothing, ask the user where the folder is and pass `--dir "<absolute path>"`. From 1.0.4 the server itself starts without a folder: every tool then answers with what is missing (the app has not synced yet, or the folder is somewhere the search does not look) and it looks again on every call, so nothing has to be restarted after the first sync. The app's setup message names the folder and, for iCloud Drive, its usual Mac path. Check a folder by hand with `ls "<folder>/workouts"`. On iCloud Drive, opening the folder in Finder downloads files that are only in the cloud.
 
 Optional config file:
 
@@ -120,9 +120,9 @@ startup_timeout_sec = 60
 
 Claude Code project file `.mcp.json` (project scope): the same JSON as Claude Desktop.
 
-ChatGPT: cannot launch a local stdio server. It connects to remote HTTPS MCP servers only, on some plans. Use the files instead: from app 1.0.3 the message the app copies (Export → Your AI → Copy) carries the briefing under "My summary", so pasting it into a chat is enough; or upload `briefing.md` or a workout JSON, or paste the output of `npx -y -p healthaccess-mcp healthaccess summary --weeks 4`. Do not expose the server through a public tunnel without authentication.
+ChatGPT: cannot launch a local stdio server. It connects to remote HTTPS MCP servers only, on some plans. Use the files instead: from app 1.0.3 the message the app copies (Export → Your AI → Copy) carries the briefing under "My summary", so pasting it into a chat is enough. Or upload `briefing.md` or a workout JSON, or paste the output of `npx -y -p healthaccess-mcp healthaccess summary --weeks 4`. Do not expose the server through a public tunnel without authentication.
 
-Verify: `claude mcp list` (Claude Code), `codex mcp list` (Codex CLI), the Connectors menu (Claude Desktop), the MCP settings (Cursor). The server announces itself as `healthaccess-mcp`, title "Health Access MCP". `npx -y -p healthaccess-mcp healthaccess doctor` checks the folder: directories, index health, every JSON file, schema versions; exit code 1 on problems. Once the client has started the server, the Health Access app shows "Connected" with the client's name.
+Verify: `claude mcp list` (Claude Code), `codex mcp list` (Codex CLI), the Connectors menu (Claude Desktop), the MCP settings (Cursor). The server announces itself as `healthaccess-mcp`, title "Health Access MCP". `npx -y -p healthaccess-mcp healthaccess doctor` checks the folder: directories, index health, every JSON file, schema versions. Exit code 1 on problems. Once the client has started the server, the Health Access app shows "Connected" with the client's name.
 
 First thing to say after setup: "List my last 5 workouts, one line each. Then open the newest one and explain it in plain words. Ask me how it felt before you judge it."
 
@@ -148,17 +148,17 @@ First thing to say after setup: "List my last 5 workouts, one line each. Then op
     <id>.json                             presence file written by the MCP: client, machine, counts; never arguments or results
 ```
 
-The same layout, filled with synthetic data, is the `examples/` folder of the repository; every excerpt in this file is taken from it.
+The same layout, filled with synthetic data, is the `examples/` folder of the repository. Every excerpt in this file is taken from it.
 
 Who writes what:
 - The app writes `workouts/`, `vitals/` (`days/`, `catalog.json`, `profile.json` from v0.4), `index.json`, `plans/*.status.json`, and `briefing.md`.
 - The MCP and CLI write `plans/<id>.json` and `mcp/clients/<id>.json` (section 8), and may update exactly two keys of a workout file, `effort` and `feel`, through `rate_workout`.
-- Nothing else writes. Nothing deletes. Export never overwrites a workout file; a duplicate (same start within 2 s, same source) stays on disk and is left out of `index.json`.
+- Nothing else writes. Nothing deletes. Export never overwrites a workout file. A duplicate (same start within 2 s, same source) stays on disk and is left out of `index.json`.
 - All JSON: UTF-8, sorted keys, ISO 8601 UTC timestamps with `Z`. Local time is in the file name and in `metadata.HKTimeZone`.
 
 ## 7. Workout file, schema `healthaccess.workout.v1`
 
-An example file, `workouts/2026-05-14_0712_PoolSwim_7A1C3E90.json`, trimmed. It comes from the synthetic folder `examples/` in the repository (generated, not a real person): a 1,200 m swim from the plan S12. The full file has 24 steps, 24 laps and 431 heart-rate samples; here three steps, two laps and three samples stand in for them. Keys are sorted on disk.
+An example file, `workouts/2026-05-14_0712_PoolSwim_7A1C3E90.json`, trimmed. It comes from the synthetic folder `examples/` in the repository (generated, not a real person): a 1,200 m swim from the plan S12. The full file has 24 steps, 24 laps and 431 heart-rate samples. Here three steps, two laps and three samples stand in for them. Keys are sorted on disk.
 
 ```json
 {
@@ -203,11 +203,11 @@ An example file, `workouts/2026-05-14_0712_PoolSwim_7A1C3E90.json`, trimmed. It 
 
 Fields:
 - `activity`: `pool_swim` | `open_water_swim` | `indoor_row` | `run` | `walk` | `cycle` | `other:<HealthKit raw type>`.
-- Zones: new files carry no `zones`. Zone seconds are computed by the MCP and the CLI from `hr_series` (each sample's time until the next sample, capped at 60 s, inside the workout) with the bounds from `zone_bounds` in config.toml or, without them, an estimate from the age in `profile.json` (max HR = 208 - 0.7 x age; bounds at 72 / 79 / 86 / 92 % of max). Every zone result states `bounds` and `bounds_source` (`config` or `estimated`). Files from before v0.4 may still carry app-computed `zones`; they are accepted.
-- `steps`: one per interval of a structured workout. For pool swims the MCP adds `swim_s` and `swim_pace_s_per_100m` to a step (push-off of its first length to the touch of its last); `pace_s_per_100m` is the pace of the whole step and counts the seconds the athlete stood at the wall after the Watch moved on, so judge pace targets against the swim pace. `key` is Apple's `block.rep.step`; `0.0.0` is the warm-up, a trailing single-step block the cool-down. `kind`: `warmup` | `work` | `recovery` | `cooldown`. `label` is the step name from the plan the AI wrote (Apple drops names on the way into HealthKit; the app joins them back from the matching plan). `pace_s_per_100m` only for steps of at least 20 m. `goal_met` can be null. A free workout has `steps: []`.
-- `laps`: one per pool length; `stroke`: freestyle | backstroke | breaststroke | butterfly | mixed | kickboard; `swolf`.
+- Zones: new files carry no `zones`. Zone seconds are computed by the MCP and the CLI from `hr_series` (each sample's time until the next sample, capped at 60 s, inside the workout) with the bounds from `zone_bounds` in config.toml or, without them, an estimate from the age in `profile.json` (max HR = 208 - 0.7 x age; bounds at 72 / 79 / 86 / 92 % of max). Every zone result states `bounds` and `bounds_source` (`config` or `estimated`). Files from before v0.4 may still carry app-computed `zones`. They are accepted.
+- `steps`: one per interval of a structured workout. For pool swims the MCP adds `swim_s` and `swim_pace_s_per_100m` to a step (push-off of its first length to the touch of its last). `pace_s_per_100m` is the pace of the whole step and counts the seconds the athlete stood at the wall after the Watch moved on, so judge pace targets against the swim pace. `key` is Apple's `block.rep.step`. `0.0.0` is the warm-up, a trailing single-step block the cool-down. `kind`: `warmup` | `work` | `recovery` | `cooldown`. `label` is the step name from the plan the AI wrote (Apple drops names on the way into HealthKit; the app joins them back from the matching plan). `pace_s_per_100m` only for steps of at least 20 m. `goal_met` can be null. A free workout has `steps: []`.
+- `laps`: one per pool length. `stroke`: freestyle | backstroke | breaststroke | butterfly | mixed | kickboard. `swolf`.
 - `hr_series`: `[timestamp, bpm]` about every 5 s. The MCP omits it unless `include_hr_series` is true.
-- `recovery_hr`: heart rate at the end and 1 and 2 minutes after; null right after a background export, filled in on the next run.
+- `recovery_hr`: heart rate at the end and 1 and 2 minutes after. Null right after a background export, filled in on the next run.
 - `effort` (1 to 10 or null) and `feel` (text or null): the athlete's rating. `effort_source` says where it came from: `apple` for the rating made on the Watch (the Watch asks after the workout; the app never asks), `ai` for `rate_workout`, `app` in files written by older builds. `effort_estimated` is Apple's own estimate, never used as `effort`. `rate_workout` writes `effort_source: "ai"` and must only be called with a number the athlete said.
 - `plan_ref`: `{plan_id, name}` of the plan the session was started from (matched by the WorkoutKit id the app recorded, else by sport and scheduled time within 2 h), or null for a workout started by hand.
 - `metadata`: Apple's raw workout metadata as strings.
@@ -220,7 +220,7 @@ Fields:
 {"schema": "healthaccess.vitals.v1", "date": "2026-05-14", "resting_hr": 54, "hrv_sdnn_ms": 58.3, "sleep_s": 26160, "body_mass_kg": 78.4, "steps": 9412, "vo2max": 44.1, "bp": null}
 ```
 
-From v0.4 the app writes `days/<yyyy-MM-dd>.json` (schema `healthaccess.day.v1`) with every Health group that has data: `activity` (rings, steps, distances, energy, exercise and stand minutes, daylight), `heart` (resting, walking average, min/avg/max, HRV, VO2max, events), `respiratory`, `sleep` (stages and sessions), `body`, `blood`, `mobility`, `hearing`, `nutrition`, `mind`, `symptoms`, `cycle`, `medications`, `hygiene`, `uv`, `wheelchair`. Inside a present group, absent values are explicit `null`; `vitals/` is kept for one release. Trimmed example (`examples/days/2026-05-14.json`):
+From v0.4 the app writes `days/<yyyy-MM-dd>.json` (schema `healthaccess.day.v1`) with every Health group that has data: `activity` (rings, steps, distances, energy, exercise and stand minutes, daylight), `heart` (resting, walking average, min/avg/max, HRV, VO2max, events), `respiratory`, `sleep` (stages and sessions), `body`, `blood`, `mobility`, `hearing`, `nutrition`, `mind`, `symptoms`, `cycle`, `medications`, `hygiene`, `uv`, `wheelchair`. Inside a present group, absent values are explicit `null`. `vitals/` is kept for one release. Trimmed example (`examples/days/2026-05-14.json`):
 
 ```json
 {
@@ -275,11 +275,13 @@ From v0.4 the app writes `days/<yyyy-MM-dd>.json` (schema `healthaccess.day.v1`)
 
 `sleep.stages` (app 1.1.5) lists every interval Health recorded for the night, oldest first, with stage `in_bed`, `asleep`, `awake`, `core`, `deep` or `rem`: the stages from the source the totals come from, time in bed from whichever source recorded it. Gaps stay gaps.
 
-`catalog.json` lists every HealthKit type the app knows with `has_data`, `samples_90d`, `first`, `last` and `exported_in` (`workouts`, `days`, `ecg`, `profile` or `none`), so `healthaccess doctor` can report a type with data that was exported nowhere. `profile.json` carries `age`, `birth_year`, `biological_sex`, `blood_type`, `wheelchair_use`, `activity_move_mode`, `fitzpatrick_skin_type`.
+From app 1.1.7: `sleep.hr_avg`, `sleep.hr_min` and `sleep.hrv_sdnn_ms` are heart rate and HRV during the sleep sessions. `heart.hr_hourly` has one row per hour with a reading: `{"hour": 3, "start": "2026-05-14T01:00:00Z", "min": 47, "avg": 51.2, "max": 58}`, `hour` in local time. `medications.entries` has each dose of the medications chosen in Settings → What gets exported → Medications (iOS 26): `{"name", "nickname", "form", "codes", "at", "scheduled_for", "status", "schedule", "dose", "scheduled_dose", "unit"}`, with `status` `taken`, `skipped`, `snoozed`, `not_interacted`, `notification_not_sent` or `not_logged`. `mind.state_of_mind` has moods in words (`happy`, `self_care`).
 
-`sleep_s` is credited to the morning the sleep ended, from the one source with the most sleep. `hrv_sdnn_ms` is the day's average; `resting_hr`, `body_mass_kg`, `vo2max` and `bp` (`{sys, dia, at}`) are the day's latest; `steps` the day's sum. A day with no values gets no file.
+`catalog.json` lists every HealthKit type the app knows with `has_data`, `samples_90d`, `first`, `last` and `exported_in` (`workouts`, `days`, `ecg`, `profile` or `none`), so `healthaccess doctor` can report a type with data that was exported nowhere. `profile.json` carries `age`, `birth_year`, `biological_sex`, `blood_type`, `wheelchair_use`, `activity_move_mode`, `fitzpatrick_skin_type` and, with the medication permission, `medications` (`name`, `nickname`, `form`, `codes`, `has_schedule`, `archived`).
 
-`index.json`, schema `healthaccess.index.v1`: `{"schema", "updated", "workouts": [{"id", "file", "activity", "start", "duration_s", "distance_m", "avg_hr", "effort", "plan_name"}]}`, newest first, `file` relative to the folder (`workouts/<name>.json`). The MCP lists from it and opens files on demand; if the index lags behind the files, ids are also resolved by scanning `workouts/`.
+`sleep_s` is credited to the morning the sleep ended, from the one source with the most sleep. `hrv_sdnn_ms` is the day's average. `resting_hr`, `body_mass_kg`, `vo2max` and `bp` (`{sys, dia, at}`) are the day's latest. `steps` the day's sum. A day with no values gets no file.
+
+`index.json`, schema `healthaccess.index.v1`: `{"schema", "updated", "workouts": [{"id", "file", "activity", "start", "duration_s", "distance_m", "avg_hr", "effort", "plan_name"}]}`, newest first, `file` relative to the folder (`workouts/<name>.json`). The MCP lists from it and opens files on demand. If the index lags behind the files, ids are also resolved by scanning `workouts/`.
 
 `plans/<id>.status.json`, written by the app (from the example folder):
 
@@ -295,25 +297,25 @@ From v0.4 the app writes `days/<yyyy-MM-dd>.json` (schema `healthaccess.day.v1`)
 
 ## 9. Tools
 
-All results are JSON text. Domain errors (unknown id, failed validation) come back as tool errors with the reason. Ids: the full HealthKit UUID, the 8-character short id (the suffix of the file name) or the file name all work; resolved through `index.json` first, then by scanning `workouts/`.
+All results are JSON text. Domain errors (unknown id, failed validation) come back as tool errors with the reason. Ids: the full HealthKit UUID, the 8-character short id (the suffix of the file name) or the file name all work. Resolved through `index.json` first, then by scanning `workouts/`.
 
 - `list_workouts {since?, sport?, limit?=20}` (read-only). `since`: `YYYY-MM-DD` or RFC 3339. `sport`: `pool_swim`, `indoor_row`, `cycle`, `walk`, `run`, ... (`swim` matches both swim kinds). Returns `total_workouts`, `matched`, `returned`, and `rows`, newest first, each with `id`, `short_id`, `start`, `activity`, `duration_s`, `distance_m`, `avg_hr`, `effort`, `plan_name`, `file` and a one-line `summary` written for an LLM, like `2026-05-14 Pool swim "S12" · 1200 m · 36:06 · avg HR 129 (max 162) · Z1-2 93% · effort 6/10 (apple) · best FR 100 2:10 -> 280 beats/100 m` (the example swim).
 - `get_workout {id, include_hr_series?=false, include_laps?=true}` (read-only). The full workout document plus `summary`, `file` and `cardiac_cost` (`beats_per_100m`, `best_100_pace_s`, `avg_hr`, `basis`).
 - `get_vitals {days?=30}` (read-only). The vitals files of the last N days, oldest first, with `latest` and simple `averages`. Empty with a note until the app has written vitals.
-- `training_summary {weeks?=8}` (read-only). One entry per ISO week ending in the current week, empty weeks included: `sessions`, `duration_s`, `distance_m`, duration-weighted `avg_hr`, `z12_pct` (share of time in zones 1 and 2), `mean_effort` over rated sessions, `rated_sessions`, `cardiac_cost` (mean over swims), `by_sport`. Plus `cardiac_cost_trend` (one point per swim) and `notes` stating the heuristics. Cardiac cost = avg HR x best freestyle 100 m pace (s) / 60 = heart beats per 100 m; lower is better; compare sessions of similar structure.
+- `training_summary {weeks?=8}` (read-only). One entry per ISO week ending in the current week, empty weeks included: `sessions`, `duration_s`, `distance_m`, duration-weighted `avg_hr`, `z12_pct` (share of time in zones 1 and 2), `mean_effort` over rated sessions, `rated_sessions`, `cardiac_cost` (mean over swims), `by_sport`. Plus `cardiac_cost_trend` (one point per swim) and `notes` stating the heuristics. Cardiac cost = avg HR x best freestyle 100 m pace (s) / 60 = heart beats per 100 m. Lower is better. Compare sessions of similar structure.
 - `get_day {date}` (read-only). `days/<date>.json`: everything Health holds for one day, in groups (`activity`, `heart`, `respiratory`, `sleep`, `body`, `blood`, `mobility`, `hearing`, `nutrition`, `mind`, `symptoms`, `cycle`, `medications`, `hygiene`, `uv`, `wheelchair`, `audiogram`, `vision`). Returns `{file, day}`.
-- `get_days {from, to, groups?, sleep_stages?}` (read-only). The day files in a range (at most 366 days), oldest first. `groups` reduces every day to the named groups. Each night's stage intervals (`sleep.stages`) are left out unless `sleep_stages` is true.
+- `get_days {from, to, groups?, sleep_stages?, hr_hourly?}` (read-only). The day files in a range (at most 366 days), oldest first. `groups` reduces every day to the named groups. Each night's stage intervals (`sleep.stages`) are left out unless `sleep_stages` is true, and the heart rate by hour (`heart.hr_hourly`) unless `hr_hourly` is true.
 - `get_catalog {}` (read-only). `catalog.json` as the app wrote it (every Health type, whether it has data, where it was exported) plus a coverage check.
 - `get_profile {}` (read-only). `profile.json`: `age`, `birth_year`, `biological_sex`, `blood_type`, `wheelchair_use`, `activity_move_mode`, `fitzpatrick_skin_type`.
 - `list_ecgs {}` (read-only). Every `ecg/<timestamp>.json`, newest first, with classification, average heart rate and the summary as written.
-- `rate_workout {id, effort, feel?}` (writes). Stores `effort` (1 to 10) and, when given, `feel` in the workout file; only those two keys change (atomic rewrite). Updates the matching `index.json` row if the index lists the workout. Omitting `feel` keeps the previous note. The AI must ask the athlete for the number, never guess it.
+- `rate_workout {id, effort, feel?}` (writes). Stores `effort` (1 to 10) and, when given, `feel` in the workout file. Only those two keys change (atomic rewrite). Updates the matching `index.json` row if the index lists the workout. Omitting `feel` keeps the previous note. The AI must ask the athlete for the number, never guess it.
 - `push_plan {plan}` (writes). Validates a plan (section 10) and writes `plans/<id>.json` with `id = <RFC 3339 UTC seconds>-<slug(name)>`. Returns `id`, `file`, `path`, `planned_distance_m`, `planned_time_s`, the stored `plan` and a `next` hint. Every validation violation is reported in one message.
 - `get_plan_status {id}` (read-only). `{plan_id, state, at, error}` plus `method`, `workoutkit_id`, `scheduled_for` when present. `state`: `pending` | `scheduled` | `failed` | `cancelled`.
 - `list_plans {}` (read-only). Every plan in `plans/` with its state, planned distance and time, newest first.
 
 Resources: `healthaccess://briefing` (the one-page summary, Markdown), `healthaccess://index` (the deduplicated index), `healthaccess://workout/<id>` (one workout, heart-rate series included; template `healthaccess://workout/{id}`).
 
-Prompts: the server exposes the eleven ideas of section 11 as MCP prompts under the ids given there. They are suggestions, not a step of the setup; the text works pasted as well.
+Prompts: the server exposes the eleven ideas of section 11 as MCP prompts under the ids given there. They are suggestions, not a step of the setup. The text works pasted as well.
 
 CLI equivalents: `healthaccess list [--since] [--sport] [--limit]`, `healthaccess show <id> [--hr]`, `healthaccess summary [--weeks 8]`, `healthaccess rate <id> <effort> [feel words]`, `healthaccess plan push <plan.json>`, `healthaccess plan status <id>`, `healthaccess plan list`, `healthaccess doctor`. `--dir` and `--json` work on every subcommand.
 
@@ -340,15 +342,15 @@ What the AI passes to `push_plan` (the server fills `schema`, `id`, `created_at`
 ```
 
 Rules the server checks:
-- `sport` is one of the Watch's 83 sports (https://healthaccessmcp.com/ref/sports.md lists them with what each takes) or `multisport`; app 1.1.3 and older know the first twelve: `run`, `indoor_run`, `walk`, `hike`, `cycle`, `indoor_cycle`, `pool_swim`, `open_water_swim`, `indoor_row`, `hiit`, `elliptical`, `strength`. Distance goals only where the Watch measures distance (not `indoor_row`, `hiit`, `elliptical`, `strength`, `yoga` …); the rest take `time_s` or `open`. `pool_length_m` is a reminder for pool swims; the Watch keeps its own pool length.
+- `sport` is one of the Watch's 83 sports (https://healthaccessmcp.com/ref/sports.md lists them with what each takes) or `multisport`. App 1.1.3 and older know the first twelve: `run`, `indoor_run`, `walk`, `hike`, `cycle`, `indoor_cycle`, `pool_swim`, `open_water_swim`, `indoor_row`, `hiit`, `elliptical`, `strength`. Distance goals only where the Watch measures distance (not `indoor_row`, `hiit`, `elliptical`, `strength`, `yoga` …). The rest take `time_s` or `open`. `pool_length_m` is a reminder for pool swims. The Watch keeps its own pool length.
 - `name` not empty, at most 40 characters. Use the next free S-number (S13 after S12 in the example folder).
-- At least one block; `repeat` 1 to 99; each block at least one step. Or instead of steps (app 1.1.4 for the last two): a `pacer` `{distance_m, time_s}` on `run`, `wheelchair_run` or `cycle`; a `single_goal` `{type, value}` with `time_s`, `distance_m`, `energy_kcal` or `open`, the only way to a calorie goal; or with `sport` `multisport` a `multisport` `{legs}` of 2 to 10 swims, rides and runs.
+- At least one block. `repeat` 1 to 99. Each block at least one step. Or instead of steps (app 1.1.4 for the last two): a `pacer` `{distance_m, time_s}` on `run`, `wheelchair_run` or `cycle`. A `single_goal` `{type, value}` with `time_s`, `distance_m`, `energy_kcal` or `open`, the only way to a calorie goal. Or with `sport` `multisport` a `multisport` `{legs}` of 2 to 10 swims, rides and runs.
 - `goal.type` is `time_s` or `distance_m`, with a positive value.
 - `zone`, when given, 1 to 5 (the Watch's own heart-rate zones).
 - `label` at most 40 characters, written as an instruction readable on the wrist: "KICK on back, no board, hips up".
 - `kind` is `work` or `recovery`. Rests are real rests.
 - `warmup` and `cooldown` are optional single steps. A 2 minute time warm-up first lets the athlete start the workout in the shower so the Watch is in swim mode at the pool.
-- `pool_length_m` is a reminder for the athlete only; the Watch keeps its own pool length setting.
+- `pool_length_m` is a reminder for the athlete only. The Watch keeps its own pool length setting.
 - `scheduled_for` (optional, RFC 3339 UTC) is used to match the finished workout to the plan when the exact WorkoutKit id is missing.
 
 The full plan behind the example swim, `plans/2026-05-13T19:02:11Z-s12.json` in `examples/` (1,200 m in six parts, about 36 minutes), as `push_plan` wrote it:
@@ -387,7 +389,7 @@ The full plan behind the example swim, `plans/2026-05-13T19:02:11Z-s12.json` in 
 }
 ```
 
-The flow after `push_plan`: the folder syncs to the phone; the app lists the plan in its Import tab as "Your AI wrote S27" (and notifies if it was not in front). WorkoutKit schedules it in the Watch's Workout app for `scheduled_for`; without a time, or once it has passed, for the next morning at 10:00. That happens when the user taps "Put on Watch", or by itself when the user switched on "Put new plans on my Watch automatically" (the next time the app runs or iOS wakes it, usually within hours, not instantly). The app writes the status file (`scheduled`, `failed`, or `cancelled` after "Remove from Watch"); `get_plan_status` reports it. After the session, the exported workout carries `plan_ref` and the step labels. Always ask the athlete when they will train and set `scheduled_for`. Tell the user: "S27 is in the Health Access app under Import, for Wednesday 10:00."
+The flow after `push_plan`: the folder syncs to the phone. The app lists the plan in its Import tab as "Your AI wrote S27" (and notifies if it was not in front). WorkoutKit schedules it in the Watch's Workout app for `scheduled_for`. Without a time, or once it has passed, for the next morning at 10:00. That happens when the user taps "Put on Watch", or by itself when the user switched on "Put new plans on my Watch automatically" (the next time the app runs or iOS wakes it, usually within hours, not instantly). The app writes the status file (`scheduled`, `failed`, or `cancelled` after "Remove from Watch"). `get_plan_status` reports it. After the session, the exported workout carries `plan_ref` and the step labels. Always ask the athlete when they will train and set `scheduled_for`. Tell the user: "S27 is in the Health Access app under Import, for Wednesday 10:00."
 
 ## 11. Ideas for your AI: 11 prompts in two groups, suggestions only
 
@@ -415,7 +417,7 @@ about: Your latest session in plain words: the parts, the heart rate, what it me
 
 One question: what did you want from this session?
 
-Then `get_workout` on the latest session (or the id I gave) with laps. Explain it in plain words: what the parts were, where the heart rate went relative to the plan, where pace or power changed, anything odd (a part done fast that was meant to be easy, a lap the Watch probably miscounted). End with one sentence about what it means for next time. No charts, no jargon without a one-line explanation.
+Then `get_workout` on the latest session (or the id I gave) with laps. Explain it in plain words: what the parts were, where the heart rate went compared with the plan, and where pace or power changed. Name anything odd, for example an easy part done fast or a lap the Watch probably miscounted. End with one sentence about what it means for next time. No charts, no jargon without a one-line explanation.
 
 ### 3. Am I overdoing it?
 id: `overdoing_it` · group: export · args: none
@@ -438,7 +440,7 @@ Ask:
 1. How rested do you feel most mornings, 1 to 10?
 2. Anything that changed lately: bedtime, alcohol, caffeine late in the day, a new baby, shifts, travel?
 
-Then `get_days` for that many days with the sleep, heart and respiratory groups. Look at sleep duration and timing, how regular bedtimes are, resting heart rate, HRV, breathing rate and, if the Watch has it, wrist temperature. Line them up against the training days from `training_summary`.
+Then `get_days` for that many days with the sleep, heart and respiratory groups. Look at sleep duration and timing, how regular bedtimes are, and heart rate and HRV during sleep. Look at resting heart rate and breathing rate too, and at wrist temperature if the Watch has it. Line them up against the training days from `training_summary`.
 
 Tell me in five sentences what the data shows, which one pattern is worth acting on, and one small thing to try for two weeks. Say plainly when a gap in the data means you cannot tell.
 
@@ -474,9 +476,9 @@ Ask me these, one message, numbered, then wait:
 5. What is this phase for: getting back into it, building endurance, getting faster, or just enjoying it?
 6. Anything to avoid (an injury, equipment you do not have, a pool length, a route)?
 
-Then read `training_summary` for the last 4 weeks and `get_workout` for the last 3 sessions of that sport. Note what the effort ratings say versus what the heart rate says; those often disagree, and effort wins.
+Then read `training_summary` for the last 4 weeks and `get_workout` for the last 3 sessions of that sport. Note what the effort ratings say versus what the heart rate says. If the two disagree, effort wins.
 
-Write one session that fits the answers: an easy warm-up, the main part, a cool-down. Every step label is an instruction I can read on the wrist, under 40 characters, like "Easy, can talk in full sentences" or "Hard, 8 of 10, steady". Use distance or time goals that make sense for the sport, and heart-rate zones only if my Watch data shows they are believable; otherwise a heart-rate range in beats per minute, or on a run or ride a pace, power or cadence alert (on the average, not the current value, where GPS pace or power jumps). Rests are real rests.
+Write one session that fits the answers: an easy warm-up, the main part, a cool-down. Every step label is an instruction I can read on the wrist, under 40 characters, like "Easy, can talk in full sentences" or "Hard, 8 of 10, steady". Use distance or time goals that make sense for the sport, and heart-rate zones only if my Watch data shows they are believable. Otherwise use a heart-rate range in beats per minute. On a run or ride, a pace, power or cadence alert works too. Where GPS pace or power jumps, set the alert on the average, not on the current value. Rests are real rests.
 
 Show it as a list with a one-line why. If I say yes, call `push_plan` with that day and time as `scheduled_for`, then tell me: "It is in the Health Access app under Import, for Wednesday 10:00."
 
@@ -505,7 +507,7 @@ Ask: what happened (missed a session, feel tired or sore, ill, travelling, more 
 
 Then `list_plans` and `get_plan_status` for the ones still ahead, the last session from `list_workouts` and `get_days` for the last 3 days.
 
-Suggest the smallest change that works: move, shorten, swap for something easier, or drop a session. Never try to catch up missed work by doubling up. Show the new version next to the old one. If I say yes, write the changed sessions with `push_plan`, each with its new `scheduled_for`, and tell me which old ones to take off the Watch with "Remove from Watch" in the Import tab, because the app does not delete plans on its own.
+Suggest the smallest change that works: move, shorten, swap for something easier, or drop a session. Never try to catch up missed work by doubling up. Show the new version next to the old one. If I say yes, write the changed sessions with `push_plan`, each with its new `scheduled_for`. Then tell me which old ones to take off the Watch. I do that with "Remove from Watch" in the Import tab, because the app does not delete plans on its own.
 
 ### 10. Build up to a goal
 id: `build_up_to_goal` · group: plans · args: none
@@ -529,35 +531,35 @@ about: A workout from a coach, a club or an app, turned into one the Watch can r
 
 Ask me to paste or describe the workout (from a coach, a club, a training app, a book), which sport it is, and when I will do it.
 
-Turn it into a plan the Watch can run: warm-up, the repeated parts as blocks with repeats, cool-down, every goal as a distance or a time (a swim set like 100 m on 2:00 as a distance with its time). A workout that is only one goal (a time, a distance or calories) becomes a single goal; a triathlon, duathlon or brick becomes a multisport plan. Labels under 40 characters that say what to do. If something cannot be expressed (a goal by pace only, a drill with no distance or time, two alerts on one step), say what you changed and why.
+Turn it into a plan the Watch can run: warm-up, the repeated parts as blocks with repeats, cool-down. Every goal is a distance or a time. A swim set like 100 m on 2:00 is a distance with its time. A workout that is only one goal (a time, a distance or calories) becomes a single goal. A triathlon, duathlon or brick becomes a multisport plan. Labels under 40 characters that say what to do. If something cannot be expressed (a goal by pace only, a drill with no distance or time, two alerts on one step), say what you changed and why.
 
 Show the parts as a list. If I say yes, call `push_plan` with `scheduled_for`, then tell me it is in the Import tab.
 
 ## 12. Limits
 
-- Health data can only be read while the phone is unlocked (Apple). A workout finished with the phone in a bag exports the next time the phone is unlocked, not before. The app says so instead of pretending.
-- The Watch keeps its own pool length setting; a plan cannot set it (WorkoutKit has no parameter for it).
-- Step names on the Watch need iOS 18; on iOS 17 the workout installs without labels. Labels longer than 40 characters are cut.
-- Plans: twelve sports until app 1.1.3 (run, indoor run, walk, hike, cycle, indoor cycle, pool swim, open-water swim, indoor row, HIIT, elliptical, strength), all 83 of the Watch from 1.1.4 (wheelchair, paddling, skiing, snowboarding, skating, yoga, pilates, dance, racket and field sports and more); sports without distance take time or open goals (an open step lasts until the athlete taps, one per strength set). A run or cycle plan can instead be a pacer: one distance in one time, for a race. From 1.1.4 a plan can also be one goal for the whole workout (a time, a distance, calories or open) or a multisport chain of swim, ride and run legs. Run and cycle steps can carry a pace alert, `pace_s_per_km: [fast, slow]`. Strength, open steps, pacer and pace alerts need app 1.0.5. From app 1.1.4 a step's one alert can also be a heart-rate range in bpm (any sport), a pace target, a power range, target or zone, or a cadence range or target (runs and rides), and a pace or power alert can watch the average instead of the current value (`alert_metric`); a swim distance can carry its time (100 m on 2:00).
-- Runs, walks and hikes (app 1.0.5): splits per km or mile with moving time, pace and heart rate; `get_workout` also reports metres climbed. Sleep counts for the morning a night ends on, and the app wakes when the Watch hands the night to the phone; the Shortcuts action Sync Health data syncs at a set moment.
+- Apps can read Health data only while the phone is unlocked (Apple). If the user finishes a workout with the phone in a bag, the app exports it the next time the phone is unlocked. The app shows that it is waiting.
+- The Watch keeps its own pool length setting. A plan cannot set it (WorkoutKit has no parameter for it).
+- Step names on the Watch need iOS 18. On iOS 17 the workout installs without labels. Labels longer than 40 characters are cut.
+- Plans: twelve sports until app 1.1.3 (run, indoor run, walk, hike, cycle, indoor cycle, pool swim, open-water swim, indoor row, HIIT, elliptical, strength), all 83 of the Watch from 1.1.4 (wheelchair, paddling, skiing, snowboarding, skating, yoga, pilates, dance, racket and field sports and more). Sports without distance take time or open goals (an open step lasts until the athlete taps, one per strength set). A run or cycle plan can instead be a pacer: one distance in one time, for a race. From 1.1.4 a plan can also be one goal for the whole workout (a time, a distance, calories or open) or a multisport chain of swim, ride and run legs. Run and cycle steps can carry a pace alert, `pace_s_per_km: [fast, slow]`. Strength, open steps, pacer and pace alerts need app 1.0.5. From app 1.1.4 a step's one alert can also be a heart-rate range in bpm (any sport), a pace target, a power range, target or zone, or a cadence range or target (runs and rides), and a pace or power alert can watch the average instead of the current value (`alert_metric`). A swim distance can carry its time (100 m on 2:00).
+- Runs, walks and hikes (app 1.0.5): splits per km or mile with moving time, pace and heart rate. `get_workout` also reports metres climbed. Sleep counts for the morning a night ends on, and the app wakes when the Watch hands the night to the phone. The Shortcuts action Sync Health data syncs at a set moment.
 - `recovery_hr` is null right after a background export and filled in on the next run.
-- Rowing distance per step needs iOS 18; on iOS 17 only the workout total is known.
-- Apple's "Add to Watch" sheet does not report back; a plan installed that way is marked `scheduled` with `method: preview` after the user confirms.
-- Times are UTC everywhere in the files and tool results; the local time is in the file name and in `metadata.HKTimeZone`.
-- Effort and heart rate often disagree; effort wins. The AI never rates a session on the athlete's behalf.
+- Rowing distance per step needs iOS 18. On iOS 17 only the workout total is known.
+- Apple's "Add to Watch" sheet does not report back. A plan installed that way is marked `scheduled` with `method: preview` after the user confirms.
+- Times are UTC everywhere in the files and tool results. The local time is in the file name and in `metadata.HKTimeZone`.
+- Effort and heart rate often disagree. Effort wins. The AI never rates a session on the athlete's behalf.
 - Health questions that point to illness or a heart rhythm issue belong with a doctor, not an AI.
 
 ## 13. Aliases from the "Tide" era, accepted forever
 
 - Schema ids: `tide.workout.v1` and `tide.workout.v0` (for `healthaccess.workout.v1`), `tide.vitals.v1`, `tide.index.v1`, `tide.plan.v1`. The workout key `tide_version` for `healthaccess_version`.
-- Environment: `TIDE_DIR` for `HEALTHACCESS_DIR`; `TIDE_CONFIG`, `TIDE_LOG` for `HEALTHACCESS_CONFIG`, `HEALTHACCESS_LOG`.
+- Environment: `TIDE_DIR` for `HEALTHACCESS_DIR`. `TIDE_CONFIG`, `TIDE_LOG` for `HEALTHACCESS_CONFIG`, `HEALTHACCESS_LOG`.
 - Config file: `~/.config/tide/config.toml` is read when `~/.config/healthaccess/config.toml` is absent.
 - Resources: `tide://index`, `tide://workout/<id>`.
 - Not aliased: the binaries (`healthaccess-mcp`, `healthaccess`; the old `tide-mcp` and `tide` are gone, re-register the server) and the crate names.
 
 ## 14. Telemetry
 
-Off by default on both sides. The app sends nothing unless the user turns on usage statistics; then exactly `app_opened`, `export_completed {workout_count, duration_ms, trigger}`, `export_failed {error_domain, code}`, `plan_scheduled`, `plan_put_on_watch {method}`, `setup_message_copied`, `ai_connected {client}` (once per AI client, the kind from a fixed list), plus app and OS version and a random install id. One exception from app version 1.1.0: when the user taps a planned drive (OneDrive, Box) in Settings → Cloud upload and confirms, the app sends one event, `drive_interest`, with the drive's name, the app version and the random install id, once per drive, also with usage statistics off. The server sends nothing unless `telemetry = true` and a PostHog key are set in config.toml (or `--telemetry` is passed); then exactly `mcp_started {version}` and `mcp_tool_called {tool, duration_ms, ok, error_kind?}`. Never tool arguments, results, health values, file names or paths.
+Off by default on both sides. The app sends nothing unless the user turns on usage statistics. Then exactly `app_opened`, `export_completed {workout_count, duration_ms, trigger}`, `export_failed {error_domain, code}`, `plan_scheduled`, `plan_put_on_watch {method}`, `setup_message_copied`, `ai_connected {client}` (once per AI client, the kind from a fixed list), plus app and OS version and a random install id. One exception from app version 1.1.0: when the user taps a planned drive (OneDrive, Box) in Settings → Cloud upload and confirms, the app sends one event, `drive_interest`, with the drive's name, the app version and the random install id, once per drive, also with usage statistics off. The server sends nothing unless `telemetry = true` and a PostHog key are set in config.toml (or `--telemetry` is passed). Then exactly `mcp_started {version}` and `mcp_tool_called {tool, duration_ms, ok, error_kind?}`. Never tool arguments, results, health values, file names or paths.
 
 ## 15. Where to read more
 
@@ -566,4 +568,4 @@ Off by default on both sides. The app sends nothing unless the user turns on usa
 - Ideas for your AI (the eleven prompts), source file: https://healthaccessmcp.com/ref/prompts.md
 - Synthetic example folder: https://healthaccessmcp.com/examples/README.md
 - Site: https://healthaccessmcp.com/ (pages: /docs/claude-code, /docs/claude-desktop, /docs/cursor, /docs/chatgpt, /docs/local-models, /docs/files, /docs/plans, /docs/cloud, /docs/prompts, /docs/privacy, /docs/faq, /docs/compare, /docs/health-auto-export-alternative)
-- License: MIT for the server and CLI. Apple, Apple Watch, Apple Health and HealthKit are trademarks of Apple Inc.; the project is not affiliated with Apple.
+- License: MIT for the server and CLI. Apple, Apple Watch, Apple Health and HealthKit are trademarks of Apple Inc.. The project is not affiliated with Apple.

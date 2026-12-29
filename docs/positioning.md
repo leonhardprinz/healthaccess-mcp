@@ -1,6 +1,6 @@
 # Positioning, canonical copy
 
-Reuse these verbatim: site, App Store, README, registries (official MCP registry, live since 2026-10-27; Smithery, Glama, PulseMCP, mcp.so), the npm package, the Claude plugin, crates.io and Homebrew when they ship. The same words everywhere is what makes AI recall reliable. Voice: plain, short, no em dashes, no exclamation marks, no consultant words. Say what Apple does and does not do without sneering.
+Reuse these verbatim: site, App Store, README, registries (official MCP registry, live since 2026-10-27; Smithery, Glama, PulseMCP, mcp.so), the npm package, the Claude plugin, crates.io and Homebrew when they ship. The same words everywhere is what makes AI recall reliable. Voice: plain English that a reader with English as a second language understands on one read. Short sentences, under 25 words. One word for one thing. Short, no em dashes, no exclamation marks, no consultant words. Say what Apple does and does not do without sneering.
 
 ## Headline
 
@@ -8,11 +8,11 @@ Apple won't let your AI read your Watch. This does.
 
 ## The paragraph
 
-Health Access is middleware. It does the one thing Apple requires a phone app for, writing your workouts and daily health data as JSON into a folder you pick, and then it gets out of the way. Your AI reads that folder, through the MCP or just as files. If it writes you a workout plan, one tap puts it on your Watch, or none with Automatic on.
+Health Access is middleware: a small app between Apple Health and your AI. Apple lets only an app on your phone read Health data. So this app writes your workouts and daily health data as JSON files into a folder you pick. Your AI reads that folder, through the MCP server or as plain files. If your AI writes a workout plan, one tap puts it on your Watch. With Automatic on, you don't tap at all.
 
 ## One sentence (registry descriptions, App Store promotional text, repository description)
 
-Apple Health workouts and vitals as JSON in a folder you own, a local MCP server for any AI, and training plans back to your Apple Watch. No account, no server.
+Apple Health workouts and daily health data as JSON in a folder you own. A local MCP server for any AI. Workout plans back to your Apple Watch. No account, no server.
 
 ## Who this is for, five bullets
 
@@ -31,9 +31,9 @@ Not for: looking at charts in the app. There are none. The AI is the user of thi
 - Promotional text: the one sentence above.
 - Description: the paragraph, then the five bullets, then the two limits in "Honest limits" below.
 
-## Honest limits, two sentences, always together
+## Honest limits, always together
 
-Health data can only be read while the phone is unlocked, so a workout finished with the phone in the bag exports the next time the phone is unlocked, not before. And the Watch keeps its own pool length setting, the plan can't set it.
+Apps can read Health data only while the phone is unlocked. So if you finish a workout with the phone in your bag, the app exports it the next time you unlock the phone. And the Watch keeps its own pool length setting. A plan can't change it.
 
 ## Words
 
@@ -46,7 +46,7 @@ What you share with an AI, and what it tells you, is between you and that AI.
 
 ## Rating
 
-The app never asks for a rating. The Watch asks after a workout and Apple exports the number; the app picks it up. Notifications are only about plans: "Your AI wrote S27", and with Automatic on, "S27 is on your Watch".
+The app never asks how hard a workout was. The Watch asks after a workout, Apple stores the number and the app exports it. The app shows Apple's App Store rating prompt after a plan went onto the Watch, at most once in 120 days. Notifications are only about plans: "Your AI wrote S27", and with Automatic on, "S27 is on your Watch".
 
 ## Where the copy lives
 

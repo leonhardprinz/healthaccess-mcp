@@ -91,7 +91,7 @@ struct StatusTile: View {
     var action: () -> Void = {}
 
     var body: some View {
-        HStack(alignment: .top, spacing: 14) {
+        AdaptiveRow(alignment: .top, spacing: 14) {
             symbol
                 .frame(width: 34, height: 34)
             VStack(alignment: .leading, spacing: 4) {
@@ -100,12 +100,12 @@ struct StatusTile: View {
                     .foregroundStyle(.white)
                 Text(detail)
                     .font(.subheadline)
-                    .foregroundStyle(.white.opacity(0.85))
+                    .foregroundStyle(.white.opacity(state.isWarm ? 1 : 0.85))
                     .fixedSize(horizontal: false, vertical: true)
                 if let buttonTitle {
                     Button(buttonTitle, action: action)
                         .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(state.isWarm ? Color.signal : Color.markBlue)
+                        .foregroundStyle(state.isWarm ? Color.signalTile : Color.markBlue)
                         .padding(.horizontal, 14)
                         .padding(.vertical, 7)
                         .background(Capsule().fill(.white))
@@ -113,36 +113,36 @@ struct StatusTile: View {
                         .padding(.top, 6)
                 }
             }
-            Spacer(minLength: 0)
+            Spacer(minLength: 0).hiddenWithLargeText()
         }
         .padding(.vertical, 8)
-        .listRowBackground(state.isWarm ? Color.signal : Color.markBlue)
+        .listRowBackground(state.isWarm ? Color.signalTile : Color.markBlue)
         .accessibilityElement(children: .combine)
     }
 
     @ViewBuilder private var symbol: some View {
         switch state {
         case .done:
-            Image(systemName: "checkmark.circle.fill")
+            Image(systemName: "checkmark.circle.fill").accessibilityHidden(true)
                 .symbolRenderingMode(.palette)
                 .foregroundStyle(.white, Color.green)
                 .font(.system(size: 30))
         case .working:
             MarkView(animating: true, color: .white)
         case .waiting:
-            Image(systemName: "lock.circle.fill")
+            Image(systemName: "lock.circle.fill").accessibilityHidden(true)
                 .symbolRenderingMode(.palette)
                 .foregroundStyle(Color.markBlue, .white)
                 .font(.system(size: 30))
         case .failed:
-            Image(systemName: "exclamationmark.circle.fill")
+            Image(systemName: "exclamationmark.circle.fill").accessibilityHidden(true)
                 .symbolRenderingMode(.palette)
                 .foregroundStyle(Color.markBlue, .white)
                 .font(.system(size: 30))
         case .needs:
-            Image(systemName: "exclamationmark.circle.fill")
+            Image(systemName: "exclamationmark.circle.fill").accessibilityHidden(true)
                 .symbolRenderingMode(.palette)
-                .foregroundStyle(Color.signal, .white)
+                .foregroundStyle(Color.signalTile, .white)
                 .font(.system(size: 30))
         }
     }
@@ -156,8 +156,8 @@ struct SyncedTile: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            HStack(alignment: .top, spacing: 14) {
-                Image(systemName: "checkmark.circle.fill")
+            AdaptiveRow(alignment: .top, spacing: 14) {
+                Image(systemName: "checkmark.circle.fill").accessibilityHidden(true)
                     .symbolRenderingMode(.palette)
                     .foregroundStyle(.white, Color.green)
                     .font(.system(size: 30))
@@ -194,15 +194,15 @@ struct SyncedTile: View {
     }
 
     private func step(symbol: String, title: String, line: String) -> some View {
-        HStack(alignment: .top, spacing: 10) {
-            Image(systemName: symbol)
+        AdaptiveRow(alignment: .top, spacing: 10) {
+            Image(systemName: symbol).accessibilityHidden(true)
                 .font(.subheadline)
                 .foregroundStyle(.white)
                 .frame(width: 22)
             VStack(alignment: .leading, spacing: 1) {
                 HStack(spacing: 6) {
                     Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(.white)
-                    Image(systemName: "checkmark").font(.caption.weight(.bold)).foregroundStyle(Color.green)
+                    Image(systemName: "checkmark").accessibilityHidden(true).font(.caption.weight(.bold)).foregroundStyle(Color.green)
                 }
                 Text(line)
                     .font(.footnote)
@@ -255,32 +255,32 @@ struct FolderRow: View {
     var body: some View {
         if let folder = model.folder, !model.folderStale {
             Button { model.openInFiles(subfolder: subfolder) } label: {
-                HStack(spacing: 12) {
-                    Image(systemName: "folder.fill").foregroundStyle(Color.accentColor).font(.title3)
+                AdaptiveRow(spacing: 12) {
+                    Image(systemName: "folder.fill").accessibilityHidden(true).foregroundStyle(Color.accentColor).font(.title3)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(subfolder.map { "\(folder.displayName) / \($0)" } ?? folder.displayName)
                             .foregroundStyle(Color.primary)
                         HStack(spacing: 4) {
-                            Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
+                            Image(systemName: "checkmark.circle.fill").accessibilityHidden(true).foregroundStyle(.green)
                             Text("Connected\(folder.provider.map { " · \($0.name)" } ?? "")")
                         }
                         .font(.footnote).foregroundStyle(.secondary)
                     }
-                    Spacer()
-                    Image(systemName: "arrow.up.forward.app").foregroundStyle(.secondary)
+                    Spacer().hiddenWithLargeText()
+                    Image(systemName: "arrow.up.forward.app").accessibilityHidden(true).foregroundStyle(.secondary).hiddenWithLargeText()
                 }
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
         } else {
             Button(action: pickFolder) {
-                HStack(spacing: 12) {
-                    Image(systemName: "folder.badge.plus").foregroundStyle(Color.signal).font(.title3)
+                AdaptiveRow(spacing: 12) {
+                    Image(systemName: "folder.badge.plus").accessibilityHidden(true).foregroundStyle(Color.signal).font(.title3)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(model.folderStale ? "Folder moved" : "No folder yet").foregroundStyle(Color.primary)
                         Text("A folder, or a cloud drive.").font(.footnote).foregroundStyle(.secondary)
                     }
-                    Spacer()
+                    Spacer().hiddenWithLargeText()
                     Text("Pick").foregroundStyle(Color.accentColor)
                 }
             }
@@ -297,8 +297,8 @@ struct InfoRow: View {
     let line: String
 
     var body: some View {
-        HStack(spacing: 12) {
-            Image(systemName: symbol).foregroundStyle(tint).font(.title3)
+        AdaptiveRow(spacing: 12) {
+            Image(systemName: symbol).accessibilityHidden(true).foregroundStyle(tint).font(.title3)
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
                 Text(line).font(.footnote).foregroundStyle(.secondary)

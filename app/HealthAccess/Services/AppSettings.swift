@@ -139,6 +139,15 @@ final class AppSettings {
     /// Every day file was queued once to be written with small amounts kept (1.1.6): vitamins and minerals under half a
     /// milligram, skin conductance, blood alcohol. Only for a folder that has one of them.
     var dayFiles116: Bool { didSet { d.set(dayFiles116, forKey: Self.key("dayFiles116")) } }
+    /// Every day file was queued once to be written the 1.1.7 way: heart rate by hour and during sleep, and words for moods.
+    var dayFiles117: Bool { didSet { d.set(dayFiles117, forKey: Self.key("dayFiles117")) } }
+    /// Apple's medication list was shown once (Settings → What gets exported → Medications). Which ones were chosen is
+    /// for Health to know; before the first time the app never asks for a dose.
+    var medicationsRequested: Bool { didSet { d.set(medicationsRequested, forKey: Self.key("medicationsRequested")) } }
+    /// Plans that went onto the Watch and stayed there, for the rating prompt.
+    var plansOnWatch: Int { didSet { d.set(plansOnWatch, forKey: Self.key("plansOnWatch")) } }
+    /// Last time the app asked iOS for its rating prompt.
+    var ratingAskedAt: Date? { didSet { d.set(ratingAskedAt, forKey: Self.key("ratingAskedAt")) } }
     /// Set by the sync that wrote a fresh workout; the Export tab shows it for a day.
     var lastSyncedWorkout: SyncedWorkout? {
         didSet { d.set(lastSyncedWorkout.flatMap { try? JSONEncoder().encode($0) }, forKey: Self.key("lastSyncedWorkout")) }
@@ -187,6 +196,10 @@ final class AppSettings {
         sleepByNight = d.bool(forKey: Self.key("sleepByNight"))
         dayFiles115 = d.bool(forKey: Self.key("dayFiles115"))
         dayFiles116 = d.bool(forKey: Self.key("dayFiles116"))
+        dayFiles117 = d.bool(forKey: Self.key("dayFiles117"))
+        medicationsRequested = d.bool(forKey: Self.key("medicationsRequested"))
+        plansOnWatch = d.integer(forKey: Self.key("plansOnWatch"))
+        ratingAskedAt = d.object(forKey: Self.key("ratingAskedAt")) as? Date
         lastSyncedWorkout = d.data(forKey: Self.key("lastSyncedWorkout")).flatMap { try? JSONDecoder().decode(SyncedWorkout.self, from: $0) }
         if let id = d.string(forKey: Self.key("installID")) {
             installID = id

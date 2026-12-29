@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Privacy policy for Health Access MCP</title>
-<meta name="description" content="The formal GDPR privacy policy for the Health Access app, the healthaccess-mcp server, the healthaccess CLI and this website. Your health data stays on your devices and in the storage you chose. Effective 26 November 2026.">
+<meta name="description" content="The formal GDPR privacy policy for the Health Access app, the healthaccess-mcp server, the healthaccess CLI and this website. Your health data stays on your devices and in the storage you chose. Effective 29 December 2026.">
 <link rel="canonical" href="https://healthaccessmcp.com/privacy-policy">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Health Access MCP">
@@ -19,6 +19,7 @@
 <link rel="stylesheet" href="/style.css">
 </head>
 <body class="doc">
+<a class="skip" href="#main">Skip to the content</a>
 <div class="wrap">
 <nav class="top">
   <a class="brand" href="/"><svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#0D366B"/><g fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" transform="translate(9.6 9.6) scale(0.7)"><path d="M6 34 H20 L26 20 L34 48 L40 34 H52"/><path d="M46 26 L56 34 L46 42"/></g></svg>Health Access <span>MCP</span></a>
@@ -37,10 +38,10 @@
   <span class="label">About</span>
   <h1>Privacy policy</h1>
   <p class="answer">Your health data stays on your devices and in the storage you chose. It is never sent to us, and we have no access to it. This page is the formal privacy policy under the EU General Data Protection Regulation (GDPR).</p>
-  <p class="small"><b>Effective 26 November 2026.</b> The plain-language version is <a href="/docs/privacy">Where does my data go?</a> It is a summary. Where the two differ, this page governs.</p>
+  <p class="small"><b>Effective 29 December 2026.</b> The plain-language version is <a href="/docs/privacy">Where does my data go?</a> It is a summary. Where the two differ, this page governs.</p>
 </header>
 
-<main>
+<main id="main">
 <div class="note">
 <p><b>On this page</b></p>
 <ol>
@@ -90,7 +91,7 @@
   <li>workouts, with heart rate over time, laps and intervals, and the route with GPS positions if one was recorded;</li>
   <li>daily values, such as activity rings, steps, heart rate and heart rate variability, sleep, breathing, blood pressure, blood glucose, body measurements, nutrition, mobility, mindful minutes, mood and logged symptoms;</li>
   <li>cycle tracking and other reproductive health data, unless you turn off "Include reproductive health data" in the app's Settings;</li>
-  <li>medication dose events, ECG recordings (the voltage series only if you turn on "Include ECG voltage") and characteristics such as age, year of birth, biological sex and blood type;</li>
+  <li>the names and doses of medications you choose on Apple's medication list (from app version 1.1.7, iOS 26), ECG recordings (the voltage series only if you turn on "Include ECG voltage") and characteristics such as age, year of birth, biological sex and blood type;</li>
   <li>a one-page summary, <code>briefing.md</code>, and the status of plans you put on your Watch.</li>
 </ul>
 <p>This is health data, a special category of personal data under Article 9 GDPR. That is why the app is built so that it never reaches us.</p>
@@ -110,24 +111,24 @@
 <ul>
   <li>workout plans, as <code>plans/&lt;id&gt;.json</code>;</li>
   <li>an effort rating and a short note on how a session felt, when you give them;</li>
-  <li>one small file per computer and AI client, <code>mcp/clients/&lt;id&gt;.json</code>, so the app can show that an AI is connected. It holds the AI client's name and version, your computer's name, the server version, when the server was first and last used, the name of the last tool and a call count. It never holds tool arguments or results.</li>
+  <li>one small file per computer and AI client, <code>mcp/clients/&lt;id&gt;.json</code>, so the app can show that an AI is connected. It holds the AI client's name and version, your computer's name and the server version. It also holds the first and last time you used the server, the name of the last tool and a call count. It never holds tool arguments or results.</li>
 </ul>
 
 <h3 id="health-data-ai">What you share with an AI</h3>
 <p>When you connect an AI assistant, it reads the data it needs from the folder. What it reads becomes part of your conversation and goes to the provider of that assistant, under that provider's terms. That is your choice and your relationship with that provider. We are not involved and receive nothing. If you want the data to stay on your computer, use a <a href="/docs/local-models">local model</a>.</p>
-<p>The message the app copies for your AI contains the folder's name and, for iCloud Drive, its usual path on a Mac. From version 1.0.3 it also contains your summary (the last four weeks, recent workouts, vitals, the next planned workout), so that an AI that cannot open the folder, such as ChatGPT, can work from it; the app says so before it copies. It goes only where you paste or share it.</p>
+<p>The message the app copies for your AI contains the folder's name and, for iCloud Drive, its usual path on a Mac. From version 1.0.3 it also contains your summary: the last four weeks, recent workouts, vitals and the next planned workout. An AI that cannot open the folder, such as ChatGPT, works from this summary. The app says so before it copies. It goes only where you paste or share it.</p>
 
 <h3 id="healthkit">Apple's HealthKit rules</h3>
 <p>Apple's rules for apps that use HealthKit apply to this app, and we follow them. We do not use Health data for advertising, marketing or data mining. We do not share it with third parties. The app uses it only to write the files you asked for, and it never puts Health data into usage statistics.</p>
 
 <h3 id="on-device">What the app keeps on your iPhone</h3>
-<p>The app keeps its settings, a link to your folder, a random install id and a sync log in its own storage on your iPhone. The sync log lists when the app woke and what it wrote. None of this is sent to us. iOS includes it in your device backup if you make one. Deleting the app deletes it.</p>
+<p>The app keeps its settings, a link to your folder, a random install id and a sync log in its own storage on your iPhone. The sync log lists when the app woke and what it wrote. The app sends none of this to us. iOS includes it in your device backup if you make one. Deleting the app deletes it.</p>
 
 <h2 id="usage-statistics">4. Usage statistics</h2>
-<p>Usage statistics tell us which features are used and whether they worked. They are off by default in the app and in the MCP server. Nothing is sent unless you turn them on. The one exception is the single event <code>drive_interest</code>, described below, which the app sends only when you ask for a drive and confirm.</p>
+<p>Usage statistics tell us which features are used and whether they worked. They are off by default in the app and in the MCP server. The app and the server send nothing unless you turn them on. The one exception is the single event <code>drive_interest</code>, described below, which the app sends only when you ask for a drive and confirm.</p>
 
 <h3 id="usage-app">In the app</h3>
-<p>You turn them on in Settings → Trust → Usage statistics and confirm in a dialog that names what is sent and where. From then on the app sends these events to PostHog:</p>
+<p>You turn them on in Settings → Privacy → Usage statistics and confirm in a dialog that names what is sent and where. From app version 1.1.7, the last screen of the setup also asks once, with the same text and the buttons Share and Don't share. From then on the app sends these events to PostHog:</p>
 <div class="tablewrap">
 <table>
   <thead><tr><th>Event</th><th>Properties</th></tr></thead>
@@ -144,8 +145,8 @@
 </div>
 <p>Each event also carries the time it happened, the app version and build, the iOS version, the device type, the name and version of PostHog's software library and a random install id. It can also carry a random session id that the library creates. The install id is made on your iPhone when the app first starts. It is not your Apple Account, your name or an Apple device identifier, and we cannot link it to you. A filter in the app removes everything else the library would normally add, such as language, time zone, network and screen size. The events never contain a health value, a file name or a folder path.</p>
 <p>As with any connection over the internet, PostHog sees the IP address the events come from. The app tells PostHog not to look up a location from it.</p>
-<p><b>Asking for a drive that is not ready (from app version 1.1.0).</b> In Settings → Cloud upload, a drive the app cannot upload to yet can be asked for. If you tap it and confirm, the app sends one event, <code>drive_interest</code>, with the name of the drive (for example <code>onedrive</code>), the app version and build, and the random install id. It is sent once per drive, only after you confirm, and it does not switch usage statistics on.</p>
-<p>Settings → Trust → What left this phone lists every event the app sent in the current session, with the host it went to.</p>
+<p><b>Asking for a drive that is not ready (from app version 1.1.0).</b> In Settings → Cloud upload, you can ask for a drive that the app cannot upload to yet. If you tap it and confirm, the app sends one event, <code>drive_interest</code>, with the name of the drive (for example <code>onedrive</code>), the app version and build, and the random install id. The app sends it once per drive, only after you confirm. It does not switch usage statistics on.</p>
+<p>Settings → Privacy → What left this phone lists every event the app sent in the current session, with the host it went to.</p>
 
 <h3 id="usage-mcp">In the MCP server and the CLI</h3>
 <p>The CLI, <code>healthaccess</code>, sends no usage statistics. It contains no network code.</p>
@@ -174,13 +175,13 @@
   <li><b>Purpose.</b> To see which features are used and where things fail, so we can fix and improve the app and the server. Not for advertising and not to build profiles. PostHog is told not to create person profiles.</li>
   <li><b>Legal basis.</b> Your consent, Article 6(1)(a) GDPR. Storing the random id on your device and sending it rests on the same consent.</li>
   <li><b>Processor.</b> PostHog, Inc. processes the events for us, on our instructions and under a data processing agreement, in its EU region.</li>
-  <li><b>How to withdraw.</b> In the app, turn off Settings → Trust → Usage statistics. For the MCP server, set <code>telemetry = false</code> or remove the <code>--telemetry</code> option, and start a new session in your AI client. No further events are sent from then on. Withdrawing does not affect what was sent before.</li>
+  <li><b>How to withdraw.</b> In the app, turn off Settings → Privacy → Usage statistics. For the MCP server, set <code>telemetry = false</code> or remove the <code>--telemetry</code> option, and start a new session in your AI client. From then on, the app and the server send no further events. Withdrawing does not affect what was sent before.</li>
   <li><b>Retention.</b> We have not set a shorter period of our own. The events are kept for as long as PostHog keeps event data by default for our project in its EU region, and no longer than the project exists.</li>
 </ul>
 
 <h2 id="purchases">5. In-app purchases</h2>
 <p>The app offers two optional purchases: one that removes the support card from the Export tab for good, and a coffee. Both are sold through Apple's App Store. Apple is the merchant. Apple processes the payment, your Apple Account and any refund, under its own terms and its <a href="https://www.apple.com/legal/privacy/">privacy policy</a>.</p>
-<p>We do not receive your name, email address, Apple Account or payment details. The app asks Apple, through Apple's StoreKit on your iPhone, whether the card has been removed, and remembers the answer on the phone. Apple gives us anonymised sales reports: how many of each product were bought, in which countries and for how much. They do not show who bought.</p>
+<p>We do not receive your name, email address, Apple Account or payment details. The app asks Apple, through Apple's StoreKit on your iPhone, whether you removed the card, and remembers the answer on the phone. Apple gives us anonymised sales reports: how many of each product were bought, in which countries and for how much. They do not show who bought.</p>
 <p>Legal basis: the contract you enter into when you buy, Article 6(1)(b) GDPR. We keep the sales reports and Apple's payment statements for as long as Slovenian accounting and tax law requires, Article 6(1)(c) GDPR.</p>
 
 <h2 id="website">6. This website</h2>
@@ -218,7 +219,7 @@
 
 <h2 id="transfers">10. Transfers outside the EU</h2>
 <ul>
-  <li><b>PostHog</b> stores the usage statistics in its EU region. PostHog, Inc. is based in the United States. Its data processing agreement covers any access from outside the EU, using safeguards such as the EU Standard Contractual Clauses.</li>
+  <li><b>PostHog</b> stores the usage statistics in its EU region. PostHog, Inc. is based in the United States. Its data processing agreement covers any access from outside the EU. It uses safeguards such as the EU Standard Contractual Clauses.</li>
   <li><b>Cloudflare</b> runs a global network and may process the server logs outside the EU. Its data processing agreement uses safeguards such as the EU Standard Contractual Clauses.</li>
   <li><b>Apple</b> transfers purchase data as described in its own privacy policy.</li>
 </ul>
@@ -277,22 +278,23 @@
 
 <h2 id="changes">15. Changes to this policy</h2>
 <p>When we change this policy, we publish the new version on this page with a new effective date. If a change would need your consent, we ask for it before the change applies to you. Earlier versions are available on request.</p>
+<p>29 December 2026: the setup asks once whether to share usage statistics, and the app can read medications you choose on Apple's list (both from app version 1.1.7). The events and what they carry stay the same.</p>
 <p>26 November 2026: added Cloud upload (an optional upload of your files from your iPhone to a cloud drive you connect, including the Google Drive disclosure) and the single event <code>drive_interest</code>, sent only when you ask for a drive and confirm. Corrected the list of places a folder can be in.</p>
 <p>27 October 2026: added the usage-statistics event <code>ai_connected</code>, which says which kind of AI app connected, from a fixed list. It is sent only with usage statistics on.</p>
 
 <h2 id="contact">16. Contact</h2>
 <p>Privacy questions and requests: <a href="mailto:privacy@healthaccessmcp.com">privacy@healthaccessmcp.com</a>. By post: Prinz Technology Consultancy d.o.o., Dunajska cesta 33, 1000 Ljubljana, Slovenia. Help with the app or the server: <a href="/support">Support</a>.</p>
-<p class="small">Effective 26 November 2026.</p>
+<p class="small">Effective 29 December 2026.</p>
 
 <div class="next"><b>Next:</b> <a href="/docs/privacy">The plain-language version</a> <a href="/support">Support</a> <a href="/docs/files">What is in the folder</a></div>
 </main>
 
 <footer class="site">
   <div class="cols">
-    <div><h4>Connect an AI</h4><ul><li><a href="/docs/claude-code">Claude Code</a></li><li><a href="/docs/claude-desktop">Claude Desktop</a></li><li><a href="/docs/cursor">Cursor</a></li><li><a href="/docs/chatgpt">ChatGPT</a></li><li><a href="/docs/local-models">Local models</a></li></ul></div>
-    <div><h4>Reference</h4><ul><li><a href="/docs/files">The folder is the API</a></li><li><a href="/docs/plans">Plans and Put on Watch</a></li><li><a href="/docs/cloud">Cloud upload</a></li><li><a href="/docs/prompts">Ideas for your AI</a></li><li><a href="/ref/mcp.md">Tool reference</a></li><li><a href="/ref/schema.md">Data contract</a></li></ul></div>
-    <div><h4>For AIs</h4><ul><li><a href="/llms.txt">llms.txt</a></li><li><a href="/llms-full.txt">llms-full.txt</a></li><li><a href="https://www.npmjs.com/package/healthaccess-mcp">npm package</a></li></ul></div>
-    <div><h4>About</h4><ul><li><a href="/docs/privacy">Privacy, explained</a></li><li><a href="/privacy-policy">Privacy policy</a></li><li><a href="/support">Support</a></li><li><a href="/docs/compare">How it compares</a></li><li><a href="/docs/faq">Questions and answers</a></li><li><a href="/docs/health-auto-export-alternative">Alternative to Health Auto Export</a></li></ul></div>
+    <div><h2>Connect an AI</h2><ul><li><a href="/docs/claude-code">Claude Code</a></li><li><a href="/docs/claude-desktop">Claude Desktop</a></li><li><a href="/docs/cursor">Cursor</a></li><li><a href="/docs/chatgpt">ChatGPT</a></li><li><a href="/docs/local-models">Local models</a></li></ul></div>
+    <div><h2>Reference</h2><ul><li><a href="/docs/files">The folder is the API</a></li><li><a href="/docs/plans">Plans and Put on Watch</a></li><li><a href="/docs/cloud">Cloud upload</a></li><li><a href="/docs/prompts">Ideas for your AI</a></li><li><a href="/ref/mcp.md">Tool reference</a></li><li><a href="/ref/schema.md">Data contract</a></li></ul></div>
+    <div><h2>For AIs</h2><ul><li><a href="/llms.txt">llms.txt</a></li><li><a href="/llms-full.txt">llms-full.txt</a></li><li><a href="https://www.npmjs.com/package/healthaccess-mcp">npm package</a></li></ul></div>
+    <div><h2>About</h2><ul><li><a href="/docs/privacy">Privacy, explained</a></li><li><a href="/privacy-policy">Privacy policy</a></li><li><a href="/support">Support</a></li><li><a href="/docs/compare">How it compares</a></li><li><a href="/docs/faq">Questions and answers</a></li><li><a href="/docs/health-auto-export-alternative">Alternative to Health Auto Export</a></li></ul></div>
   </div>
   <p class="fine">Health Access MCP is made by Prinz Technology Consultancy, svetovanje na področju informacijskih tehnologij d.o.o. (Prinz Tech Consulting), Dunajska cesta 33, 1000 Ljubljana, Slovenia. Registration number 7326106000, VAT ID SI86067494, contact@prinz-tc.com. The source is on <a href="https://github.com/leonhardprinz/healthaccess-mcp">GitHub</a> under the MIT licence. Apple, Apple Watch, Apple Health and HealthKit are trademarks of Apple Inc.; this project is not affiliated with Apple.</p>
 </footer>
