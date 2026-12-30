@@ -19,7 +19,7 @@ struct SettingsView: View {
                 Button { if model.folder == nil { showChoice = true } else { showPicker = true } } label: {
                     VStack(alignment: .leading, spacing: 2) {
                         row("Health data", model.folder?.displayNameWithProvider ?? "None yet")
-                        Text("The app writes your finished workouts and days here. Tap to change.").font(.footnote).foregroundStyle(.secondary)
+                        Text("The app writes your finished workouts and days here. Tap to change.").font(.footnote).foregroundStyle(Color.quiet)
                     }
                     .contentShape(Rectangle())
                 }
@@ -31,7 +31,7 @@ struct SettingsView: View {
                 Button { model.openInFiles(subfolder: "plans") } label: {
                     VStack(alignment: .leading, spacing: 2) {
                         row("Workout plans", model.folder.map { "\($0.displayName) / plans" } ?? "None yet")
-                        Text("Your AI writes workout plans here, inside the Health data folder.").font(.footnote).foregroundStyle(.secondary)
+                        Text("Your AI writes workout plans here, inside the Health data folder.").font(.footnote).foregroundStyle(Color.quiet)
                     }
                     .contentShape(Rectangle())
                 }
@@ -41,7 +41,7 @@ struct SettingsView: View {
                     VStack(alignment: .leading, spacing: 2) {
                         row("Health access", healthText)
                         if model.healthStatus == .requested {
-                            Text("You can change this in Health → Sharing → Apps → Health Access.").font(.footnote).foregroundStyle(.secondary)
+                            Text("You can change this in Health → Sharing → Apps → Health Access.").font(.footnote).foregroundStyle(Color.quiet)
                         }
                     }
                     .contentShape(Rectangle())
@@ -55,6 +55,7 @@ struct SettingsView: View {
                 SectionTitle("Access")
             } footer: {
                 Text("Read only. Health Access never writes to Health.\n\n\(FolderPickerCopy.greyedOut)")
+                    .foregroundStyle(Color.quiet)
             }
 
             CloudSection()
@@ -64,20 +65,20 @@ struct SettingsView: View {
                 Toggle(isOn: Binding(get: { settings.includeReproductive }, set: { model.setIncludeReproductive($0) })) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Reproductive health")
-                        Text("Cycle, pregnancy, breastfeeding, tests.").font(.footnote).foregroundStyle(.secondary)
+                        Text("Cycle, pregnancy, breastfeeding, tests.").font(.footnote).foregroundStyle(Color.quiet)
                     }
                 }
                 Toggle(isOn: Binding(get: { settings.includeECGVoltage }, set: { model.setIncludeECGVoltage($0) })) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("ECG voltage")
-                        Text("The raw ECG trace. Large files.").font(.footnote).foregroundStyle(.secondary)
+                        Text("The raw ECG trace. Large files.").font(.footnote).foregroundStyle(Color.quiet)
                     }
                 }
                 if HealthService.medicationsAvailable {
                     Button { model.requestMedications() } label: {
                         VStack(alignment: .leading, spacing: 2) {
                             row("Medications", settings.medicationsRequested ? "Chosen in Health" : "Not exported")
-                            Text("Names and doses. You choose each medication on Apple's list.").font(.footnote).foregroundStyle(.secondary)
+                            Text("Names and doses. You choose each medication on Apple's list.").font(.footnote).foregroundStyle(Color.quiet)
                         }
                         .contentShape(Rectangle())
                     }
@@ -88,13 +89,14 @@ struct SettingsView: View {
                     let _ = model.backlog.revision
                     VStack(alignment: .leading, spacing: 2) {
                         row("Older data", historyText)
-                        Text("Import the years before you set the app up.").font(.footnote).foregroundStyle(.secondary)
+                        Text("Import the years before you set the app up.").font(.footnote).foregroundStyle(Color.quiet)
                     }
                 }
             } header: {
                 SectionTitle("What gets exported")
             } footer: {
                 Text("The app exports everything else that has data: \(HealthTypes.all.count) Health types.")
+                    .foregroundStyle(Color.quiet)
             }
 
             Section {
@@ -107,7 +109,7 @@ struct SettingsView: View {
                         Text(model.usageStatisticsAvailable
                              ? "Which features you use. Never health data."
                              : "Not available in this build.")
-                            .font(.footnote).foregroundStyle(.secondary)
+                            .font(.footnote).foregroundStyle(Color.quiet)
                     }
                 }
                 .disabled(!model.usageStatisticsAvailable)
@@ -120,10 +122,11 @@ struct SettingsView: View {
                 Text(model.cloud.connected.isEmpty
                      ? "No account, no server. Your data stays in your folder."
                      : "No account with us, no server of ours. Your data goes into your folder and to the cloud drive you connected.")
+                    .foregroundStyle(Color.quiet)
             }
 
             Section {
-                LabeledContent("Version", value: "\(HealthAccessJSON.appVersion) (\(HealthAccessJSON.appBuild))")
+                ValueRow("Version", value: "\(HealthAccessJSON.appVersion) (\(HealthAccessJSON.appBuild))")
                 if let url = URL(string: SetupMessage.siteURL) {
                     Link(destination: url) { row("Docs", "healthaccessmcp.com") }
                 }
@@ -139,6 +142,7 @@ struct SettingsView: View {
                 SectionTitle("About")
             } footer: {
                 Text("Free and open source, by Prinz Tech Consulting.")
+                    .foregroundStyle(Color.quiet)
             }
         }
         .listStyle(.insetGrouped)
@@ -155,7 +159,7 @@ struct SettingsView: View {
             Text(label).foregroundStyle(.primary)
             Spacer().hiddenWithLargeText()
             // Color.secondary, not .secondary: inside a link that one is a pale blue nobody can read.
-            Text(value).foregroundStyle(Color.secondary).multilineTextAlignment(.trailing).font(.subheadline)
+            Text(value).foregroundStyle(Color.quiet).multilineTextAlignment(.trailing).font(.subheadline)
         }
     }
 
@@ -221,6 +225,7 @@ struct WhatLeftView: View {
                          : "Nothing. Health Access has no server.")
                 } footer: {
                     Text("Your health data goes only into the folder you picked and, with Cloud upload on, to the drive you connected. A service such as iCloud Drive can copy the folder to your computer. That is the service's work, not this app's.")
+                        .foregroundStyle(Color.quiet)
                 }
             } else {
                 Section {
@@ -228,16 +233,17 @@ struct WhatLeftView: View {
                         AdaptiveRow {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(entry.event).font(.body.monospaced())
-                                Text(entry.host).font(.footnote).foregroundStyle(.secondary)
+                                Text(entry.host).font(.footnote).foregroundStyle(Color.quiet)
                             }
                             Spacer().hiddenWithLargeText()
-                            Text(Format.clock(entry.at)).font(.footnote.monospacedDigit()).foregroundStyle(.secondary)
+                            Text(Format.clock(entry.at)).font(.footnote.monospacedDigit()).foregroundStyle(Color.quiet)
                         }
                     }
                 } header: {
                     Text("This session")
                 } footer: {
                     Text("Each upload to a cloud drive you connected shows here by drive, with the number of files. The files go to your own account there. Usage statistics, when on, are event names with counts, durations and the app and iOS versions. The PostHog SDK sends them in batches under a random install id. They carry no health values, file names or folder paths.")
+                        .foregroundStyle(Color.quiet)
                 }
             }
         }

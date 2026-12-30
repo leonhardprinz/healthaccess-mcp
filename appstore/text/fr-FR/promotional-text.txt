@@ -1,0 +1,1 @@
+Tes entraînements et données santé en JSON dans ton propre dossier. Un serveur MCP local pour toute IA. Des plans vers ton Apple Watch. Sans compte, sans serveur.

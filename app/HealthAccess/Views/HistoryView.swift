@@ -12,24 +12,24 @@ struct HistoryView: View {
             Section {
                 Text("Health Access writes your last \(settings.backfillDays) days when you set it up, and everything new from then on. Health itself often holds years more. Import them once, and your AI can read long-term trends. Examples: a season against the last one, resting heart rate over years, how your sleep changed.")
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.quiet)
             }
 
             if model.historyUnderWay {
                 Section {
-                    LabeledContent("Going back to", value: settings.historyStart.map(Format.date) ?? "")
+                    ValueRow("Going back to", value: settings.historyStart.map(Format.date) ?? "")
                     if model.backlog.running {
                         HStack(spacing: 10) {
                             ProgressView()
                             Text(model.backlogLine).monospacedDigit()
                         }
                     } else if settings.historyPaused {
-                        Text("Paused. \(remainingLine)").foregroundStyle(.secondary)
+                        Text("Paused. \(remainingLine)").foregroundStyle(Color.quiet)
                     } else {
                         Text(model.backlog.note ?? "Waiting. The import continues while the app is open and the phone is unlocked.")
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.quiet)
                     }
-                    LabeledContent("Written so far", value: writtenLine)
+                    ValueRow("Written so far", value: writtenLine)
                     if settings.historyPaused {
                         Button("Continue") { model.resumeHistory() }
                     } else {
@@ -39,12 +39,13 @@ struct HistoryView: View {
                     SectionTitle("Importing")
                 } footer: {
                     Text("Newest first, so the recent years are there early. Keep the app open and the phone unlocked, because iOS locks Health with the phone. If you leave, the import continues where it stopped the next time you open the app. The app writes new workouts as always.")
+                        .foregroundStyle(Color.quiet)
                 }
             } else {
                 if settings.historyFinishedAt != nil {
                     Section {
-                        LabeledContent("Your folder goes back to", value: settings.historyStart.map(Format.date) ?? "")
-                        LabeledContent("Imported", value: writtenLine)
+                        ValueRow("Your folder goes back to", value: settings.historyStart.map(Format.date) ?? "")
+                        ValueRow("Imported", value: writtenLine)
                     } header: {
                         SectionTitle("Imported")
                     }
@@ -73,6 +74,7 @@ struct HistoryView: View {
                     Text(settings.lastSync == nil
                          ? "Available after the first sync."
                          : "Before the app writes anything, you see how many workouts and days it is. The app keeps files that already exist. A year is usually 5 to 40 MB in your folder. GPS routes take most of that space.")
+                        .foregroundStyle(Color.quiet)
                 }
             }
         }

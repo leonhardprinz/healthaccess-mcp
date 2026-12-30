@@ -31,6 +31,7 @@ struct HomeView: View {
                     TabHeader(title: "Export your Apple Health data", line: "Workouts and daily data, as files for your AI.")
                 } footer: {
                     Text(model.syncedWorkout == nil ? model.statusExplainer : AppModel.syncedExplainer)
+                        .foregroundStyle(Color.quiet)
                 }
 
                 Section {
@@ -42,6 +43,7 @@ struct HomeView: View {
                     Text(model.cloud.connected.isEmpty
                          ? "Health Access writes here. Your AI reads it on your computer."
                          : "Health Access writes here and uploads a copy to \(Format.list(model.cloud.connected.map(\.name), last: "and")).")
+                        .foregroundStyle(Color.quiet)
                 }
 
                 Section {
@@ -51,7 +53,7 @@ struct HomeView: View {
                             HStack {
                                 Text("All connected AIs")
                                 Spacer()
-                                Text("\(model.clients.count)").foregroundStyle(.secondary)
+                                Text("\(model.clients.count)").foregroundStyle(Color.quiet)
                             }
                         }
                     }
@@ -60,21 +62,22 @@ struct HomeView: View {
                 }
 
                 Section {
-                    InfoRow(symbol: "arrow.triangle.2.circlepath", tint: .accentColor,
+                    InfoRow(symbol: "arrow.triangle.2.circlepath", tint: .access,
                             title: "Automatic",
                             line: "After every workout and every night, while your phone is unlocked.")
                 } header: {
                     SectionTitle("Sync from Health")
                 } footer: {
                     Text("Pull down to sync now.")
+                        .foregroundStyle(Color.quiet)
                 }
 
                 Section {
                     NavigationLink(value: HomeRoute.sessions) {
-                        InfoRow(symbol: "figure.run", tint: .accentColor, title: "Workouts", line: sessionsLine)
+                        InfoRow(symbol: "figure.run", tint: .access, title: "Workouts", line: sessionsLine)
                     }
                     NavigationLink(value: HomeRoute.days) {
-                        InfoRow(symbol: "calendar", tint: .accentColor, title: "Days",
+                        InfoRow(symbol: "calendar", tint: .access, title: "Days",
                                 line: model.dayFiles == 0 ? "No files yet" : "\(model.dayFiles) file\(model.dayFiles == 1 ? "" : "s"), one per day")
                     }
                 } header: {
@@ -83,13 +86,14 @@ struct HomeView: View {
 
                 Section {
                     NavigationLink(value: HomeRoute.prompts(.export)) {
-                        InfoRow(symbol: "text.bubble", tint: .accentColor, title: "Prompts",
+                        InfoRow(symbol: "text.bubble", tint: .access, title: "Prompts",
                                 line: "\(Prompts.in(.export).count) ideas to understand your data")
                     }
                 } header: {
                     SectionTitle("Ideas for your AI")
                 } footer: {
                     Text("Suggestions only. What you share with an AI is between you and that AI.")
+                        .foregroundStyle(Color.quiet)
                 }
 
                 if !model.support.cardRemoved || model.results["support"] != nil {
@@ -177,20 +181,20 @@ struct SupportCard: View {
         let store = model.support
         VStack(alignment: .leading, spacing: 8) {
             Text("Open source, privacy first").font(.headline)
-            Text(Self.text).font(.subheadline).foregroundStyle(.secondary)
+            Text(Self.text).font(.subheadline).foregroundStyle(Color.quiet)
             if let result = model.results["support"] {
                 ResultLine(result: result, undoKey: "support")
             } else {
                 switch store.availability {
                 case .loading:
-                    Text("Loading prices…").font(.footnote).foregroundStyle(.secondary)
+                    Text("Loading prices…").font(.footnote).foregroundStyle(Color.quiet)
                 case .unavailable:
-                    Text("No prices right now. The App Store did not answer.").font(.footnote).foregroundStyle(.secondary)
+                    Text("No prices right now. The App Store did not answer.").font(.footnote).foregroundStyle(Color.quiet)
                 case .ready:
                     ButtonRow {
                         if let card = store.card {
                             Button("Remove this card · \(card.displayPrice)") { buy(card) }
-                                .buttonStyle(.borderedProminent)
+                                .mainButton()
                         }
                         if let coffee = store.coffee {
                             Button("Coffee · \(coffee.displayPrice)") { buy(coffee) }
@@ -230,12 +234,12 @@ struct PlanRow: View {
                 AdaptiveRow(alignment: .firstTextBaseline) {
                     Text("Your AI wrote \(item.name)").font(.headline)
                     Spacer().hiddenWithLargeText()
-                    if let doc = item.doc { Text(doc.sportWords).font(.subheadline).foregroundStyle(.secondary) }
+                    if let doc = item.doc { Text(doc.sportWords).font(.subheadline).foregroundStyle(Color.quiet) }
                 }
                 if let doc = item.doc {
-                    Text(doc.summaryLine).font(.subheadline).foregroundStyle(.secondary)
+                    Text(doc.summaryLine).font(.subheadline).foregroundStyle(Color.quiet)
                     if model.results[key] == nil {
-                        Text(model.planTiming(for: doc).sentence).font(.footnote).foregroundStyle(.secondary)
+                        Text(model.planTiming(for: doc).sentence).font(.footnote).foregroundStyle(Color.quiet)
                     }
                 }
                 if let result = model.results[key] {
@@ -243,11 +247,11 @@ struct PlanRow: View {
                     AutoOfferLine(key: key)
                 } else {
                     if item.state == .failed, let error = item.status?.error {
-                        Text("Could not put it on your Watch last time: \(error)").font(.footnote).foregroundStyle(.secondary)
+                        Text("Could not put it on your Watch last time: \(error)").font(.footnote).foregroundStyle(Color.quiet)
                     }
                     ButtonRow {
                         Button("Put on Watch") { model.requestPutOnWatch(item) }
-                            .buttonStyle(.borderedProminent)
+                            .mainButton()
                         Button("See parts", action: seeParts)
                         .buttonStyle(.bordered)
                     }
@@ -270,7 +274,7 @@ struct ConnectRow: View {
                     Image(systemName: "checkmark.circle.fill").accessibilityHidden(true).foregroundStyle(Color.green).font(.title3)
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Connected · \(client.name)")
-                        Text(client.whereAndWhen).font(.footnote).foregroundStyle(.secondary)
+                        Text(client.whereAndWhen).font(.footnote).foregroundStyle(Color.quiet)
                     }
                     Spacer(minLength: 0).hiddenWithLargeText()
                 }
@@ -287,17 +291,17 @@ struct ConnectRow: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Not connected")
                         Text("Copy the message and paste it to your AI. It tells Claude, Cursor or ChatGPT what to do.")
-                            .font(.footnote).foregroundStyle(.secondary)
+                            .font(.footnote).foregroundStyle(Color.quiet)
                     }
                     Spacer(minLength: 0).hiddenWithLargeText()
                     Button("Copy") { model.requestSetupCopy() }
-                        .buttonStyle(.borderedProminent)
+                        .mainButton()
                 }
                 if let result = model.results["setup"] { ResultLine(result: result, undoKey: "setup") }
                 if model.waitingForClient {
                     HStack(spacing: 8) {
                         ProgressView().controlSize(.small)
-                        Text("Waiting for Claude or Cursor to connect. ChatGPT does not show here.").font(.footnote).foregroundStyle(.secondary)
+                        Text("Waiting for Claude or Cursor to connect. ChatGPT does not show here.").font(.footnote).foregroundStyle(Color.quiet)
                     }
                 }
             }
@@ -325,13 +329,14 @@ struct ClientsView: View {
                                 Image(systemName: "checkmark.circle.fill").accessibilityLabel("Connected").foregroundStyle(Color.green)
                             }
                             Text(client.name)
-                            if let version = client.version { Text(version).foregroundStyle(.secondary).font(.subheadline) }
+                            if let version = client.version { Text(version).foregroundStyle(Color.quiet).font(.subheadline) }
                         }
-                        Text(detail(client)).font(.footnote).foregroundStyle(.secondary)
+                        Text(detail(client)).font(.footnote).foregroundStyle(Color.quiet)
                     }
                 }
             } footer: {
                 Text("The MCP server writes a small file for each AI into mcp/clients in your folder. This list comes from those files. An AI counts as connected when it was seen within 7 days.")
+                    .foregroundStyle(Color.quiet)
             }
         }
         .listStyle(.insetGrouped)

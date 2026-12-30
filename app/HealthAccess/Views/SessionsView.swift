@@ -16,12 +16,13 @@ struct SessionsView: View {
                 } footer: {
                     if let scan = model.indexScan, !scan.dropped.isEmpty {
                         Text("\(scan.dropped.count) duplicate\(scan.dropped.count == 1 ? "" : "s") hidden. The files stay in the folder.")
+                            .foregroundStyle(Color.quiet)
                     }
                 }
             } else {
                 Section {
                     Text(model.folder == nil ? "Pick a folder first." : "No workouts yet. Finish one on your Watch, or pull down on Export to sync now.")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.quiet)
                 }
             }
         }
@@ -38,8 +39,8 @@ struct SessionRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
             Text(entry.planName ?? ActivityMapping.title(entry.activity))
-            Text(subtitle).font(.footnote).foregroundStyle(.secondary).monospacedDigit()
-            Text(Format.effortLine(effort: entry.effort, source: source)).font(.footnote).foregroundStyle(.secondary)
+            Text(subtitle).font(.footnote).foregroundStyle(Color.quiet).monospacedDigit()
+            Text(Format.effortLine(effort: entry.effort, source: source)).font(.footnote).foregroundStyle(Color.quiet)
         }
     }
 
@@ -65,7 +66,7 @@ struct SessionDetailView: View {
             if let doc {
                 content(doc)
             } else if failed {
-                Section { Text("Could not read this file. \(model.lastError ?? "")").foregroundStyle(.secondary) }
+                Section { Text("Could not read this file. \(model.lastError ?? "")").foregroundStyle(Color.quiet) }
             } else {
                 Section { ProgressView() }
             }
@@ -88,38 +89,42 @@ struct SessionDetailView: View {
     private func content(_ doc: WorkoutDoc) -> some View {
         Section {
             Text(summary(doc)).font(.body.monospacedDigit())
-            Text(secondLine(doc)).font(.subheadline).foregroundStyle(.secondary)
+            Text(secondLine(doc)).font(.subheadline).foregroundStyle(Color.quiet)
             if let r = doc.recoveryHr {
-                Text(recoveryLine(r)).font(.subheadline).foregroundStyle(.secondary).monospacedDigit()
+                Text(recoveryLine(r)).font(.subheadline).foregroundStyle(Color.quiet).monospacedDigit()
             }
             if let route = doc.routeSummary {
                 Text("Route: \(route.points) points\(route.distanceM.map { " · \(Format.distance($0))" } ?? "")\(route.ascentM.flatMap(safeInt).map { " · \($0) m up" } ?? "")")
-                    .font(.subheadline).foregroundStyle(.secondary).monospacedDigit()
+                    .font(.subheadline).foregroundStyle(Color.quiet).monospacedDigit()
             }
             Text(effortText(doc)).font(.subheadline)
-            if let feel = doc.feel, !feel.isEmpty { Text(feel).font(.subheadline).foregroundStyle(.secondary) }
+            if let feel = doc.feel, !feel.isEmpty { Text(feel).font(.subheadline).foregroundStyle(Color.quiet) }
         } header: {
-            Text(Format.dayTime(doc.start))
+            SectionTitle(Format.dayTime(doc.start))
         }
 
         if !doc.steps.isEmpty {
-            Section("Parts (\(doc.steps.count))") {
+            Section {
                 ForEach(doc.steps) { step in
                     Text(partLine(step)).font(.subheadline).monospacedDigit()
                 }
+            } header: {
+                SectionTitle("Parts (\(doc.steps.count))")
             }
         }
 
         if !doc.laps.isEmpty {
-            Section("Laps") { Text(lapsLine(doc.laps)).font(.subheadline) }
+            Section { Text(lapsLine(doc.laps)).font(.subheadline) } header: { SectionTitle("Laps") }
         }
 
-        Section("File") {
+        Section {
             Text((entry.file as NSString).lastPathComponent).font(.caption.monospaced()).textSelection(.enabled)
-            if let plan = doc.planRef { Text("Plan: \(plan.name)").font(.caption).foregroundStyle(.secondary) }
+            if let plan = doc.planRef { Text("Plan: \(plan.name)").font(.caption).foregroundStyle(Color.quiet) }
             if let route = doc.routeFile { Text((route as NSString).lastPathComponent).font(.caption.monospaced()).textSelection(.enabled) }
-            Text(filesLine(doc)).font(.caption).foregroundStyle(.secondary)
+            Text(filesLine(doc)).font(.caption).foregroundStyle(Color.quiet)
             Button("Share the file") { model.shareSession(entry) }
+        } header: {
+            SectionTitle("File")
         }
     }
 

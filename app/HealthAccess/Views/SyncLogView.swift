@@ -28,17 +28,18 @@ struct SyncLogView: View {
     var body: some View {
         List {
             Section {
-                LabeledContent("Last check", value: model.settings.lastSync.map(Format.dateTime) ?? "none yet")
-                LabeledContent("Last wake by a workout", value: model.settings.lastObserverFire.map(Format.dateTime) ?? "none yet")
-                LabeledContent("Last wake by sleep", value: model.settings.lastSleepWake.map(Format.dateTime) ?? "none yet")
-                LabeledContent("Last run from Shortcuts", value: model.settings.lastShortcutRun.map(Format.dateTime) ?? "none")
-                LabeledContent("Last refresh by iOS", value: model.settings.lastBGTaskRun.map(Format.dateTime) ?? "not yet")
-                LabeledContent("Workouts", value: model.sessionFilesLine)
-                LabeledContent("Catalog", value: model.settings.lastCatalogAt.map(Format.dateTime) ?? "none yet")
+                ValueRow("Last check", value: model.settings.lastSync.map(Format.dateTime) ?? "none yet")
+                ValueRow("Last wake by a workout", value: model.settings.lastObserverFire.map(Format.dateTime) ?? "none yet")
+                ValueRow("Last wake by sleep", value: model.settings.lastSleepWake.map(Format.dateTime) ?? "none yet")
+                ValueRow("Last run from Shortcuts", value: model.settings.lastShortcutRun.map(Format.dateTime) ?? "none")
+                ValueRow("Last refresh by iOS", value: model.settings.lastBGTaskRun.map(Format.dateTime) ?? "not yet")
+                ValueRow("Workouts", value: model.sessionFilesLine)
+                ValueRow("Catalog", value: model.settings.lastCatalogAt.map(Format.dateTime) ?? "none yet")
             } header: {
                 Text("How files get written")
             } footer: {
                 Text("The app writes files when you open it, when a workout finishes and when the Watch hands last night's sleep to the phone. For that, the phone must have been unlocked once since it started. iOS also runs its own refresh, when iOS decides. For a new app, that can take days. To sync at a set moment, use the Shortcuts action Sync Health data, for example in an automation when Sleep Focus turns off. The status row counts the workouts listed, so it does not count a hidden duplicate. \(PlansText.whereFrom)")
+                    .foregroundStyle(Color.quiet)
             }
 
             Section {
@@ -52,7 +53,7 @@ struct SyncLogView: View {
 
             Section {
                 if lines.isEmpty {
-                    Text("Nothing logged yet").foregroundStyle(.secondary)
+                    Text("Nothing logged yet").foregroundStyle(Color.quiet)
                 }
                 ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
                     Text(line)
@@ -61,6 +62,7 @@ struct SyncLogView: View {
                 }
             } footer: {
                 Text("The app keeps the log in a file in its own storage, so the log survives restarts. Share it when something looks wrong.")
+                    .foregroundStyle(Color.quiet)
             }
 
             Section {
@@ -78,6 +80,7 @@ struct SyncLogView: View {
                     .disabled(model.folder == nil || model.isSyncing)
             } footer: {
                 Text("The app never overwrites workout files that already exist, so the Watch's ratings survive. It rewrites a day file only when a value changed. It fills in the days it missed while it was closed. For the years before, see Settings → Older data.")
+                    .foregroundStyle(Color.quiet)
             }
         }
         .listStyle(.insetGrouped)

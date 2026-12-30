@@ -9,7 +9,7 @@ struct ResultLine: View {
     var body: some View {
         AdaptiveRow(alignment: .firstTextBaseline, spacing: 8) {
             Image(systemName: result.kind == .done ? "checkmark.circle.fill" : "exclamationmark.circle").accessibilityHidden(true)
-                .foregroundStyle(result.kind == .done ? Color.green : Color.secondary)
+                .foregroundStyle(result.kind == .done ? Color.green : Color.quiet)
             Text(result.text).font(.subheadline)
             Spacer(minLength: 8).hiddenWithLargeText()
             if let undo = model.undo, undo.key == undoKey {
@@ -22,10 +22,20 @@ struct ResultLine: View {
     }
 }
 
-/// The dot that marks a row the user has to act on: the one warm element in the app.
+/// A name and its value. The value has the readable grey; the system's own is too pale (3.3 to 1).
+struct ValueRow: View {
+    let title: String
+    let value: String
+    init(_ title: String, value: String) { self.title = title; self.value = value }
+    var body: some View {
+        LabeledContent(title) { Text(value).foregroundStyle(Color.quiet) }
+    }
+}
+
+/// The dot that marks a new plan. Blue, because a new plan is good news; orange is for problems only.
 struct NeedsDot: View {
     var body: some View {
-        Circle().fill(Color.signal).frame(width: 8, height: 8).accessibilityHidden(true)
+        Circle().fill(Color.access).frame(width: 8, height: 8).accessibilityHidden(true)
     }
 }
 
@@ -54,12 +64,12 @@ struct ConfirmSheet: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     if let problem {
-                        Label(problem, systemImage: "exclamationmark.circle.fill")
-                            .font(.subheadline.weight(.medium)).foregroundStyle(Color.signal)
+                        Label { Text(problem) } icon: { Image(systemName: "exclamationmark.circle.fill").foregroundStyle(Color.signal) }
+                            .font(.subheadline.weight(.medium))
                             .fixedSize(horizontal: false, vertical: true)
                             .accessibilityIdentifier("confirmProblem")
                     }
-                    Text(confirmation.detail).font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    Text(confirmation.detail).font(.subheadline).foregroundStyle(Color.quiet).fixedSize(horizontal: false, vertical: true)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -80,16 +90,17 @@ struct ConfirmSheet: View {
                 }
                 .frame(maxWidth: .infinity)
             }
-            .buttonStyle(.borderedProminent)
+            .mainButton()
             .controlSize(.large)
             .disabled(busy)
-            Button(problem == nil ? "Cancel" : "Change the details") {
+            Button {
                 task?.cancel()
                 model.confirmation = nil
+            } label: {
+                Text(problem == nil ? "Cancel" : "Change the details").frame(maxWidth: .infinity)
             }
                 .buttonStyle(.bordered)
                 .controlSize(.large)
-                .frame(maxWidth: .infinity)
                 .disabled(busy && !confirmation.canStop)
         }
         .padding(24)
@@ -139,4 +150,9 @@ private struct HiddenWithLargeText: ViewModifier {
 
 extension View {
     func hiddenWithLargeText() -> some View { modifier(HiddenWithLargeText()) }
+}
+
+extension View {
+    /// The one main button of a choice: the brand's blue, dark enough for white text in light and dark mode.
+    func mainButton() -> some View { buttonStyle(.borderedProminent).tint(Color.accessFill) }
 }

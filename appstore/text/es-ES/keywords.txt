@@ -1,0 +1,1 @@
+entrenador ia,exportar,json,plan de entrenamiento,pulso,hrv,sueño,nadar,correr,ciclismo,vo2max

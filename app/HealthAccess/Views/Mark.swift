@@ -73,6 +73,13 @@ extension Color {
     static let markBlue = Color(red: 13 / 255, green: 54 / 255, blue: 107 / 255)
     /// The one warm colour, used only for the leading bar of cards that need the user.
     static let signal = Color("Signal")
+    /// #1C5CAB light, #6BA4EA dark: links, icons and switches of the brand. Named, because `Color.accentColor` gives
+    /// Apple's blue here although the asset catalog names AccentColor (seen on iOS 27.3).
+    static let access = Color("AccentColor")
+    /// #1C5CAB light, #2A66B5 dark: the ground of a main button. White text on it has 5.7 to 1 or more.
+    static let accessFill = Color("AccessFill")
+    /// #55616B light, #A7B0B8 dark: small explaining text. Apple's secondary grey has only 3.3 to 1 on our ground.
+    static let quiet = Color("Quiet")
     /// Signal, darker, for a tile with white text on it. White on Signal is 3.4 to 1; on this one it is 5.5 to 1.
     static let signalTile = Color(red: 0.722, green: 0.259, blue: 0.059)
 }

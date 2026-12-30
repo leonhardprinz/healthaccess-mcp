@@ -54,7 +54,7 @@ struct Wordmark: View {
                 Text("MCP")
                     .font(.brand(size * 0.42, bold: false, relativeTo: .caption))
                     .tracking(size * 0.06)
-                    .foregroundStyle(Color.accentColor)
+                    .foregroundStyle(Color.access)
             }
             .lineLimit(1)
             .minimumScaleFactor(0.7)

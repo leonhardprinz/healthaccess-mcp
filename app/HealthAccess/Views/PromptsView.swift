@@ -11,7 +11,7 @@ struct PromptsView: View {
                     NavigationLink(value: HomeRoute.prompt(prompt)) {
                         VStack(alignment: .leading, spacing: 3) {
                             Text(prompt.title)
-                            Text(prompt.about).font(.footnote).foregroundStyle(.secondary)
+                            Text(prompt.about).font(.footnote).foregroundStyle(Color.quiet)
                         }
                         .padding(.vertical, 2)
                     }
@@ -20,6 +20,7 @@ struct PromptsView: View {
                 Text(group == .export
                      ? "Each prompt makes your AI ask first. Then the AI reads what your Watch recorded and explains it. Suggestions only. What you share with an AI, and what it tells you, is between you and that AI."
                      : "Each prompt makes your AI ask first, also when you will train. Then the AI writes workout plans, and they show up in the Import tab. This works for any sport the Watch can run. Suggestions only.")
+                    .foregroundStyle(Color.quiet)
             }
         }
         .listStyle(.insetGrouped)
@@ -36,7 +37,7 @@ struct PromptDetailView: View {
     var body: some View {
         List {
             Section {
-                Text(prompt.about).font(.subheadline).foregroundStyle(.secondary)
+                Text(prompt.about).font(.subheadline).foregroundStyle(Color.quiet)
             }
             Section {
                 Text(prompt.body)
@@ -45,6 +46,7 @@ struct PromptDetailView: View {
             } footer: {
                 Text(prompt.args == "none" ? "MCP prompt \(prompt.id)" : "MCP prompt \(prompt.id) · args: \(prompt.args)")
                     .font(.caption.monospaced())
+                    .foregroundStyle(Color.quiet)
             }
             Section {
                 Button {

@@ -1,0 +1,5 @@
+L'app è più facile da leggere e da usare.
+- La configurazione mostra ogni passo nello stesso punto, con un disegno di dove vanno i tuoi dati.
+- Un nuovo piano ha un pulsante principale: Put on Watch. Le altre opzioni sono sotto More.
+- Testi e pulsanti hanno più contrasto.
+- La pagina dell'App Store ora è anche in italiano, spagnolo e francese. L'app resta in inglese.

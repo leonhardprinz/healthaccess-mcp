@@ -13,18 +13,19 @@ struct DaysView: View {
             } else if days.isEmpty {
                 Section {
                     Text("No day files yet. The app writes them with every sync, for every day Health has values. Settings → Older data imports the years before.")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.quiet)
                 }
             } else {
                 Section {
                     ForEach(days) { day in
                         VStack(alignment: .leading, spacing: 3) {
                             Text(title(day.id))
-                            Text(day.line).font(.footnote).foregroundStyle(.secondary).monospacedDigit()
+                            Text(day.line).font(.footnote).foregroundStyle(Color.quiet).monospacedDigit()
                         }
                     }
                 } footer: {
                     Text((model.dayFiles > days.count ? "The newest \(days.count) of \(model.dayFiles.formatted()) day files. " : "") + "One file per day in days/. Each file has a group per kind of data that has values. The groups: activity, heart, respiratory, sleep, body, blood, mobility, hearing, nutrition, mind, symptoms, cycle, medications, hygiene, uv, wheelchair, audiogram, vision.")
+                        .foregroundStyle(Color.quiet)
                 }
             }
         }

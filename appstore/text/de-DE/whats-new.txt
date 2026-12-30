@@ -1,1 +1,5 @@
-Die App-Store-Seite gibt es jetzt auch auf vereinfachtem Chinesisch. Die App selbst funktioniert wie bisher.
+Die App lässt sich leichter lesen und bedienen.
+- Die Einrichtung zeigt jeden Schritt an derselben Stelle, mit einem Bild, wohin deine Daten gehen.
+- Ein neuer Plan hat einen Hauptknopf: Put on Watch. Die anderen Wege stehen unter More.
+- Texte und Knöpfe haben mehr Kontrast.
+- Die Fragen vor einer Aktion kommen ohne technische Dateinamen aus.

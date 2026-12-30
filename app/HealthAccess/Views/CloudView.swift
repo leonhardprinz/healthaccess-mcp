@@ -12,10 +12,10 @@ struct CloudSection: View {
                         AdaptiveRow {
                             VStack(alignment: .leading, spacing: 2) {
                                 CloudName(kind: kind)
-                                if let covers = kind.covers { Text(covers).font(.footnote).foregroundStyle(.secondary) }
+                                if let covers = kind.covers { Text(covers).font(.footnote).foregroundStyle(Color.quiet) }
                             }
                             Spacer().hiddenWithLargeText()
-                            Text(CloudCopy.short(model.cloud.state(kind))).foregroundStyle(.secondary)
+                            Text(CloudCopy.short(model.cloud.state(kind))).foregroundStyle(Color.quiet)
                         }
                     }
                 }
@@ -31,10 +31,10 @@ struct CloudSection: View {
                                 Text(asked ? "Not ready yet. You asked for it."
                                      : canAsk ? "Not ready yet. Tap to tell the developer you want it."
                                      : "Not ready in this version.")
-                                    .font(.footnote).foregroundStyle(.secondary)
+                                    .font(.footnote).foregroundStyle(Color.quiet)
                             }
                             Spacer().hiddenWithLargeText()
-                            Text(asked ? "Asked" : "Soon").foregroundStyle(.secondary)
+                            Text(asked ? "Asked" : "Soon").foregroundStyle(Color.quiet)
                         }
                         .contentShape(Rectangle())
                     }
@@ -46,6 +46,7 @@ struct CloudSection: View {
                 SectionTitle("Cloud upload")
             } footer: {
                 Text("For storage apps that you can't pick as a folder. Health Access uploads your folder to them itself, from this phone straight to your own account. You can connect several at once. Each one gets its own copy.")
+                    .foregroundStyle(Color.quiet)
             }
         }
     }
@@ -59,7 +60,7 @@ struct CloudName: View {
         HStack(spacing: 6) {
             Text(kind.name).foregroundStyle(.primary)
             if kind.isBeta {
-                Text("BETA").font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
+                Text("BETA").font(.caption2.weight(.semibold)).foregroundStyle(Color.quiet)
                     .padding(.horizontal, 5).padding(.vertical, 1)
                     .overlay(Capsule().stroke(Color.secondary.opacity(0.5)))
                     .accessibilityLabel("Beta")
@@ -78,13 +79,14 @@ struct CloudOptionsSection: View {
                 Toggle(isOn: Binding(get: { model.cloud.wifiOnly }, set: { model.cloud.wifiOnly = $0 })) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Upload on Wi-Fi only")
-                        Text("Off: uploads also use mobile data.").font(.footnote).foregroundStyle(.secondary)
+                        Text("Off: uploads also use mobile data.").font(.footnote).foregroundStyle(Color.quiet)
                     }
                 }
             } header: {
                 SectionTitle("Uploads")
             } footer: {
                 Text("In Low Data Mode, the app uploads nothing, whatever this switch says.")
+                    .foregroundStyle(Color.quiet)
             }
         }
     }
@@ -148,7 +150,7 @@ struct CloudView: View {
                     }
                 }
                 if status.connected {
-                    InfoRow(symbol: "folder", tint: .accentColor, title: "Folder in \(kind.name)", line: model.cloud.place(kind))
+                    InfoRow(symbol: "folder", tint: .access, title: "Folder in \(kind.name)", line: model.cloud.place(kind))
                     if let url = model.cloud.folderURL(kind) {
                         Link("Open the folder in \(kind.name)", destination: url)
                     }
@@ -169,6 +171,7 @@ struct CloudView: View {
                      ? "The app made this folder itself. You can move it inside \(kind.name). The folder on this phone stays the original, and the upload runs after every sync."
                      : (kind == .s3 ? "The app puts the files under the folder you set in your bucket, after every sync."
                         : "The app makes a new folder, Health Access, \(kind.newFolderWhere). It uploads your Health data folder into it after every sync.") + (kind.access == .signIn && kind.folderOnly ? " Health Access can reach only that one folder in your \(kind.name)." : ""))
+                    .foregroundStyle(Color.quiet)
             }
 
             if kind.access == .form, !status.connected {
@@ -176,7 +179,7 @@ struct CloudView: View {
             }
 
             Section {
-                Text(CloudCopy.plans(kind)).font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                Text(CloudCopy.plans(kind)).font(.subheadline).foregroundStyle(Color.quiet).fixedSize(horizontal: false, vertical: true)
             } header: {
                 SectionTitle("Plans from your AI")
             }
@@ -186,6 +189,7 @@ struct CloudView: View {
                     Button("Disconnect", role: .destructive) { model.requestCloudDisconnect(kind) }
                 } footer: {
                     Text("If you disconnect, the files stay in your \(kind.name). The app never deletes them there, except a plan's status file that you undo here.")
+                        .foregroundStyle(Color.quiet)
                 }
             }
         }
@@ -207,9 +211,9 @@ struct CloudView: View {
     }
 
     private func tint(_ status: CloudCenter.Status) -> Color {
-        if !status.connected { return .secondary }
+        if !status.connected { return .quiet }
         if status.needsSignIn || status.lastError != nil { return .signal }
-        return status.busy ? .accentColor : .green
+        return status.busy ? .access : .green
     }
 }
 
@@ -275,7 +279,7 @@ struct CloudForm: View {
             ForEach(fields) { field in
                 let binding = Binding(get: { values[field.id] ?? "" }, set: { values[field.id] = $0; problem = nil })
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(field.optional ? "\(field.label) (optional)" : field.label).font(.footnote).foregroundStyle(.secondary)
+                    Text(field.optional ? "\(field.label) (optional)" : field.label).font(.footnote).foregroundStyle(Color.quiet)
                     Group {
                         if field.secret { SecureField(field.hint, text: binding) } else { TextField(field.hint, text: binding) }
                     }
@@ -293,7 +297,7 @@ struct CloudForm: View {
             }
             if !complete {
                 Text("Fill in \(Format.list(missing, last: "and")) first. Then Connect works.")
-                    .font(.footnote).foregroundStyle(.secondary)
+                    .font(.footnote).foregroundStyle(Color.quiet)
             }
         } header: {
             SectionTitle(kind == .webdav ? "Your server" : "Your storage")
@@ -301,6 +305,7 @@ struct CloudForm: View {
             Text(kind == .webdav
                  ? "The address of a folder on the server. Nextcloud shows it under Files → Settings → WebDAV. The app makes a Health Access folder inside it. Use https. Plain http works only for a server in your own network."
                  : "For Cloudflare R2, Backblaze B2, MinIO or Wasabi, put the service's S3 address into Endpoint. The key needs to read, write and list in this bucket only.")
+                .foregroundStyle(Color.quiet)
         }
     }
 }
@@ -313,7 +318,7 @@ struct CloudStatusRows: View {
         let shown = model.cloud.kinds.filter { model.cloud.state($0).connected }
         if shown.isEmpty {
             NavigationLink { CloudList() } label: {
-                InfoRow(symbol: "icloud.and.arrow.up", tint: .secondary, title: "Cloud upload",
+                InfoRow(symbol: "icloud.and.arrow.up", tint: .quiet, title: "Cloud upload",
                         line: "Off. For \(Format.list(model.cloud.kinds.map(\.name), last: "and")).")
             }
         } else {
@@ -322,14 +327,14 @@ struct CloudStatusRows: View {
                 let trouble = status.needsSignIn || status.lastError != nil
                 NavigationLink { CloudView(kind: kind) } label: {
                     InfoRow(symbol: trouble ? "exclamationmark.icloud" : status.busy ? "arrow.up.circle" : "checkmark.icloud",
-                            tint: trouble ? .signal : status.busy ? .accentColor : .green,
+                            tint: trouble ? .signal : status.busy ? .access : .green,
                             title: "Upload to \(kind.name)", line: status.lastError.map { status.busy ? CloudCopy.line(status, kind: kind) : $0 } ?? CloudCopy.line(status, kind: kind))
                 }
             }
             let more = model.cloud.kinds.filter { !model.cloud.state($0).connected }
             if !more.isEmpty {
                 NavigationLink { CloudList() } label: {
-                    InfoRow(symbol: "plus.circle", tint: .accentColor, title: "Add another drive",
+                    InfoRow(symbol: "plus.circle", tint: .access, title: "Add another drive",
                             line: "\(Format.list(more.map(\.name), last: "or")). Each drive gets its own copy.")
                 }
             }

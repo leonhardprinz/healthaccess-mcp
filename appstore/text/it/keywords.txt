@@ -1,0 +1,1 @@
+coach ia,esporta,json,piano di allenamento,battito,hrv,sonno,nuoto,corsa,ciclismo,passi,vo2max

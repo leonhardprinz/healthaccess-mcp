@@ -1,0 +1,1 @@
+Tus entrenos y datos diarios de Apple Salud como JSON en tu carpeta. Un servidor MCP local para cualquier IA. Planes de vuelta al Apple Watch. Sin cuenta, sin servidor.

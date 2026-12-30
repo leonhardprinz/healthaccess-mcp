@@ -14,6 +14,7 @@ struct HealthAccessApp: App {
         WindowGroup {
             RootView()
                 .environment(model)
+                .tint(Color.access)
         }
         .onChange(of: scenePhase) { _, phase in
             Task { await model.scenePhaseChanged(phase) }

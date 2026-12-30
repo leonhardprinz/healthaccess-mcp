@@ -1,0 +1,5 @@
+L'app est plus facile à lire et à utiliser.
+- La configuration montre chaque étape au même endroit, avec un dessin du chemin de tes données.
+- Un nouveau plan a un bouton principal : Put on Watch. Les autres options sont sous More.
+- Les textes et les boutons ont plus de contraste.
+- La page de l'App Store existe maintenant aussi en français, espagnol et italien. L'app reste en anglais.

@@ -21,7 +21,7 @@ struct TabHeader: View {
             }
             Text(line)
                 .font(.subheadline)
-                .foregroundStyle(Color.secondary)
+                .foregroundStyle(Color.quiet)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 2)
         }
@@ -52,7 +52,7 @@ struct BrandBar: View {
                 Text("MCP")
                     .font(.brand(11, bold: false, relativeTo: .caption))
                     .tracking(0.8)
-                    .foregroundStyle(Color.accentColor)
+                    .foregroundStyle(Color.access)
             }
         }
         .accessibilityElement(children: .ignore)
@@ -75,9 +75,9 @@ struct SectionTitle: View {
 
 /// The state a status tile shows. Each has its own symbol, so you can read the tile without reading it.
 enum TileState {
-    case done, working, waiting, failed, needs
+    case done, working, waiting, failed, arrived, needs
 
-    /// Orange ground only when you are needed; blue otherwise.
+    /// Orange ground only when something is wrong and needs you. Waiting plans are good news, so they stay blue.
     var isWarm: Bool { self == .needs }
 }
 
@@ -136,6 +136,11 @@ struct StatusTile: View {
                 .font(.system(size: 30))
         case .failed:
             Image(systemName: "exclamationmark.circle.fill").accessibilityHidden(true)
+                .symbolRenderingMode(.palette)
+                .foregroundStyle(Color.markBlue, .white)
+                .font(.system(size: 30))
+        case .arrived:
+            Image(systemName: "arrow.down.circle.fill").accessibilityHidden(true)
                 .symbolRenderingMode(.palette)
                 .foregroundStyle(Color.markBlue, .white)
                 .font(.system(size: 30))
@@ -256,7 +261,7 @@ struct FolderRow: View {
         if let folder = model.folder, !model.folderStale {
             Button { model.openInFiles(subfolder: subfolder) } label: {
                 AdaptiveRow(spacing: 12) {
-                    Image(systemName: "folder.fill").accessibilityHidden(true).foregroundStyle(Color.accentColor).font(.title3)
+                    Image(systemName: "folder.fill").accessibilityHidden(true).foregroundStyle(Color.access).font(.title3)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(subfolder.map { "\(folder.displayName) / \($0)" } ?? folder.displayName)
                             .foregroundStyle(Color.primary)
@@ -264,10 +269,10 @@ struct FolderRow: View {
                             Image(systemName: "checkmark.circle.fill").accessibilityHidden(true).foregroundStyle(.green)
                             Text("Connected\(folder.provider.map { " · \($0.name)" } ?? "")")
                         }
-                        .font(.footnote).foregroundStyle(.secondary)
+                        .font(.footnote).foregroundStyle(Color.quiet)
                     }
                     Spacer().hiddenWithLargeText()
-                    Image(systemName: "arrow.up.forward.app").accessibilityHidden(true).foregroundStyle(.secondary).hiddenWithLargeText()
+                    Image(systemName: "arrow.up.forward.app").accessibilityHidden(true).foregroundStyle(Color.quiet).hiddenWithLargeText()
                 }
                 .contentShape(Rectangle())
             }
@@ -278,10 +283,10 @@ struct FolderRow: View {
                     Image(systemName: "folder.badge.plus").accessibilityHidden(true).foregroundStyle(Color.signal).font(.title3)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(model.folderStale ? "Folder moved" : "No folder yet").foregroundStyle(Color.primary)
-                        Text("A folder, or a cloud drive.").font(.footnote).foregroundStyle(.secondary)
+                        Text("A folder, or a cloud drive.").font(.footnote).foregroundStyle(Color.quiet)
                     }
                     Spacer().hiddenWithLargeText()
-                    Text("Pick").foregroundStyle(Color.accentColor)
+                    Text("Pick").foregroundStyle(Color.access)
                 }
             }
         }
@@ -301,7 +306,7 @@ struct InfoRow: View {
             Image(systemName: symbol).accessibilityHidden(true).foregroundStyle(tint).font(.title3)
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
-                Text(line).font(.footnote).foregroundStyle(.secondary)
+                Text(line).font(.footnote).foregroundStyle(Color.quiet)
             }
         }
     }

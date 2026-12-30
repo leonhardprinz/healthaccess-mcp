@@ -1,0 +1,1 @@
+coach ia,export,json,plan entraînement,fréquence cardiaque,vfc,sommeil,natation,course,vélo,vo2max

@@ -1,0 +1,35 @@
+Apple no deja que tu IA lea tu Watch. Esta app sí.
+
+Health Access es una app pequeña entre Apple Salud y tu IA. Solo una app en tu iPhone puede leer los datos de Salud. Por eso esta app escribe tus entrenos y tus datos diarios como archivos JSON en la carpeta que elijas. Tu IA lee esa carpeta con el servidor MCP o como archivos normales. Si tu IA escribe un plan de entrenamiento, un toque lo pone en tu Watch. Con Automatic activado, ni siquiera hace falta tocar.
+
+La app está en inglés. Con tu IA puedes hablar en español.
+
+QUÉ LLEGA A LA CARPETA
+- Cada entreno de Apple Salud: vueltas, parciales y pulso, brazadas y SWOLF al nadar, y el esfuerzo que te pregunta tu Watch.
+- Un archivo por día: sueño, pulso en reposo, HRV, VO2 máx., peso, pasos, medicación y todo lo demás que permitas.
+- Un resumen de una página que tu IA puede leer primero, y una lista de lo que la app exportó.
+
+PARA QUIÉN ES
+- Tienes un Apple Watch y una IA como entrenador (Claude, ChatGPT, Cursor, un modelo local). Quieres que vea tus entrenos reales, no solo lo que te acuerdas de escribir.
+- Te entrenas por tu cuenta en la piscina, en el remo o en la calle. Quieres un entrenador que conozca cada entreno.
+- No quieres tus datos de salud en el servidor de otra empresa. La carpeta es tuya y está donde ya tienes espacio: iCloud Drive, una unidad de red o solo en tu iPhone. En un iPhone no puedes elegir Google Drive como carpeta. Si activas Cloud upload, la app sube los archivos ella misma. También funciona con un servidor WebDAV (Nextcloud, un NAS) o con almacenamiento S3.
+- Tienes un entrenador humano. Comparte la carpeta y verá los parciales reales.
+
+LOS PLANES VUELVEN AL WATCH
+Tu IA escribe el entreno como un archivo pequeño. La pestaña Import lo convierte en un entreno personalizado, con el nombre de cada paso en tu muñeca, el día y a la hora que dice el plan. Correr, caminar, senderismo, bici, natación, remo, HIIT y más.
+
+CÓMO CONECTAR TU IA
+En tu ordenador, un solo comando: npx -y healthaccess-mcp. Encuentra la carpeta solo. La app copia un mensaje que pegas en tu IA y te muestra cuándo se conecta. Hay once ideas de preguntas en la app, desde un repaso semanal hasta el plan de tu semana.
+
+PRIVACIDAD
+Sin cuenta y sin servidor nuestro. Tus datos de salud van solo a la carpeta que elijas. Si activas Cloud upload, también van de tu iPhone directamente a la nube que conectaste. Las estadísticas de uso están desactivadas. Si las activas, la app envía nombres de eventos y números, nunca un dato de salud, un nombre de archivo o una ruta. "What left this phone", en los ajustes, muestra cada petición que hizo la app.
+Lo que compartes con una IA, y lo que ella te dice, queda entre tú y esa IA.
+
+LÍMITES REALES
+Las apps solo pueden leer los datos de Salud con el iPhone desbloqueado. Si terminas un entreno con el iPhone en la mochila, la app lo exporta cuando lo desbloquees. Y la longitud de la piscina se ajusta en el Watch. Un plan no puede cambiarla.
+
+La app no tiene gráficos. Estos datos son para tu IA, así que el trabajo está en los archivos, el servidor MCP y la documentación.
+
+Gratis. Una compra opcional quita la tarjeta de apoyo o invita a un café al desarrollador.
+
+Documentación (en inglés): healthaccessmcp.com

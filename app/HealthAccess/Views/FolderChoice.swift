@@ -75,15 +75,15 @@ struct FolderChoiceSheet: View {
     private func option(symbol: String, title: String, line: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             AdaptiveRow(alignment: .top, spacing: 12) {
-                Image(systemName: symbol).accessibilityHidden(true).font(.title3).foregroundStyle(Color.accentColor).frame(width: 30)
+                Image(systemName: symbol).accessibilityHidden(true).font(.title3).foregroundStyle(Color.access).frame(width: 30)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(title).font(.headline).foregroundStyle(Color.primary)
-                    Text(line).font(.footnote).foregroundStyle(.secondary)
+                    Text(line).font(.footnote).foregroundStyle(Color.quiet)
                         .multilineTextAlignment(.leading)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 0).hiddenWithLargeText()
-                Image(systemName: "chevron.right").accessibilityHidden(true).font(.footnote.weight(.semibold)).foregroundStyle(.tertiary).hiddenWithLargeText()
+                Image(systemName: "chevron.right").accessibilityHidden(true).font(.footnote.weight(.semibold)).foregroundStyle(Color.quiet).hiddenWithLargeText()
             }
             .padding(14)
             .frame(maxWidth: .infinity, alignment: .leading)

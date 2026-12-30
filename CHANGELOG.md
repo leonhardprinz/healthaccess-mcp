@@ -2,6 +2,23 @@
 
 Versions are one number for everything: the app's `MARKETING_VERSION`, the Rust crates and the npm packages (`scripts/bump-version.sh`). The app's build number counts up on its own. Dates are Europe/Ljubljana.
 
+## 1.2.0 (app build 46, app only), unreleased: easier to read, easier to use
+
+### Easier to read
+- **Buttons, links, switches and tabs have the brand blue.** They showed Apple's standard blue (`#0088FF`), where white text has only 3.5 to 1 contrast. They now use `#1C5CAB` (6.6 to 1), and a lighter pair in dark mode.
+- **Grey text is darker:** help texts, details and values had 1.9 to 3.3 to 1. Now everything has at least 5.8 to 1.
+- **Section headings look the same** on every page.
+
+### Easier to use
+- **The setup has a fixed frame.** Logo, progress and title stay at the top. The buttons stay at the bottom and are as wide as the screen. A small picture (your Watch, your folder, your AI) shows which part is done.
+- **A new plan has one main button:** Put on Watch. "Apple's preview" and "Share as file" moved into the More menu.
+- **Waiting plans are blue, not orange.** Orange now means that something is wrong.
+- **Questions before an action use plain words.** They no longer name status files.
+- "Apple's preview" has one name everywhere. The plan page called it "Preview on Watch".
+
+### App Store
+- Pages in Spanish (Spain and Mexico), French and Italian. New pictures, with captions in five languages.
+
 ## 1.1.8 (app build 45, app only), 2026-12-29: App Store page in Simplified Chinese
 
 - **App Store page in Simplified Chinese**, with its own screenshots (`appstore/text/zh-Hans/`, `appstore/screenshots/zh-Hans/`, made with `scripts/make-store-screenshots-zh.py`). Page and screenshots name no AI product, because App Review asked for that for China mainland (Guideline 5, 27 Nov 2026).

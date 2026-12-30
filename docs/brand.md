@@ -78,7 +78,7 @@ The app is a gauge you glance at, not a place you spend time. Every tab has one 
 **Principles**
 - **Zero-tap default path.** Export, index and briefing update in the background. Each tab shows a state, not a to-do list.
 - **No charts.** The AI is the user of the data; the app shows states, folders and lists. No illustrations, no card-in-card.
-- **One warm color, reserved.** Everything is ink and two blues. The status tile is the mark's blue `#0D366B` with a green check when everything is done; it turns warm (`#B8420F`, a darker signal, so white text has enough contrast) *only* when the user is needed: a plan waiting, a folder or permission missing. When nothing is warm, nothing needs you.
+- **One warm color, reserved.** Everything is ink and two blues. The status tile is the mark's blue `#0D366B` with a green check when everything is done; it turns warm (`#B8420F`, a darker signal, so white text has enough contrast) *only* when something is wrong and the user has to fix it: a folder or permission missing, a sync that failed. A waiting plan is good news, so its tile stays blue with a white arrow (since 1.2.0).
 - **Quiet motion.** One animation: the mark draws itself, heartbeat to arrow, while a sync runs (≈1.2 s per pass). Honors Reduce Motion.
 - **States are facts.** "Up to date." "Waiting for unlock." "Sync failed." "On your Watch for Wed 17:30." Never "Oops", never "Success!".
 
@@ -89,6 +89,8 @@ The app is a gauge you glance at, not a place you spend time. Every tab has one 
 | Surface | `#FFFFFF` | `#161B1E` |
 | Ink / ink-2 / ink-3 | `#0D1114` / `#4B545A` / `#7F8A91` | `#F1F4F6` / `#B2BBC1` / `#7D878D` |
 | Accent (access blue) | `#1C5CAB` | `#6BA4EA` |
+| Main buttons, white text on it (`Color.accessFill`) | `#1C5CAB` | `#2A66B5` |
+| Quiet text: help, details, values (`Color.quiet`) | `#55616B` | `#A7B0B8` |
 | Signal (needs you) | `#E8632B` | `#F08A5B` |
 | Zone ramp Z1→Z5 | `#CDE2FB · #86B6EF · #3987E5 · #1C5CAB · #0D366B` (one hue, light→dark; never rainbow — Apple's zone colors are the thing to *not* look like) |
 | Hairline | `#DDE3E6` | `#2A3135` |

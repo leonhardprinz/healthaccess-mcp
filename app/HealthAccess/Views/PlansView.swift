@@ -16,6 +16,7 @@ struct PlansView: View {
                     TabHeader(title: "Import workout plans", line: "AI-written plans, scheduled on your Watch.")
                 } footer: {
                     Text(plansExplainer)
+                        .foregroundStyle(Color.quiet)
                 }
 
                 let latest = model.latestPlan
@@ -25,7 +26,8 @@ struct PlansView: View {
                     } header: {
                         SectionTitle("Latest plan")
                     } footer: {
-                        Text("Apple's preview and the file add the workout without a date, in the Workout app under its sport. Health Access cannot take those off the Watch again: swipe left on them there.")
+                        Text("More has two other ways to your Watch, both without a date. Health Access cannot take those workouts off again. To remove one, swipe left on it in the Workout app.")
+                            .foregroundStyle(Color.quiet)
                     }
                 }
 
@@ -35,6 +37,7 @@ struct PlansView: View {
                     SectionTitle("Folder")
                 } footer: {
                     Text("Your AI writes workout plans here. Health Access reads them.")
+                        .foregroundStyle(Color.quiet)
                 }
 
                 Section {
@@ -45,7 +48,7 @@ struct PlansView: View {
 
                 Section {
                     Toggle(isOn: Binding(get: { model.settings.autoPutOnWatch }, set: { model.requestAutoPutOnWatch($0) })) {
-                        InfoRow(symbol: "applewatch", tint: .accentColor,
+                        InfoRow(symbol: "applewatch", tint: .access,
                                 title: "Automatic",
                                 line: model.settings.autoPutOnWatch
                                     ? "New plans go onto your Watch for the time in the plan."
@@ -56,7 +59,7 @@ struct PlansView: View {
                         model.settings.tidyWatch = on
                         model.log("tidy the Watch \(on ? "on" : "off")", .plan)
                     })) {
-                        InfoRow(symbol: "tray.and.arrow.up", tint: .accentColor,
+                        InfoRow(symbol: "tray.and.arrow.up", tint: .access,
                                 title: "Tidy the Watch",
                                 line: model.settings.tidyWatch
                                     ? "Only plans ahead and the last one stay on the Watch."
@@ -68,7 +71,7 @@ struct PlansView: View {
                     })) {
                         ForEach(PaceAlertMetric.allCases) { Text($0.title).tag($0) }
                     } label: {
-                        InfoRow(symbol: "speedometer", tint: .accentColor,
+                        InfoRow(symbol: "speedometer", tint: .access,
                                 title: "Pace alerts",
                                 line: model.settings.paceAlertMetric.line)
                     }
@@ -76,6 +79,7 @@ struct PlansView: View {
                     SectionTitle("Sync to Watch")
                 } footer: {
                     Text("Automatic runs when you open the app or iOS wakes it, usually within hours. Pull down to check now. The app tidies the Watch each time a plan goes onto it. Pace alerts are for run and ride plans that leave the choice to the app. A plan on the Watch keeps its alerts until you put it on again.")
+                        .foregroundStyle(Color.quiet)
                 }
 
                 let waiting = model.needsYou.filter { $0.id != latest?.id }
@@ -108,7 +112,7 @@ struct PlansView: View {
                         ForEach(invalid) { item in
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(item.file).font(.subheadline.monospaced())
-                                Text(item.parseError ?? "unknown error").font(.footnote).foregroundStyle(.secondary)
+                                Text(item.parseError ?? "unknown error").font(.footnote).foregroundStyle(Color.quiet)
                             }
                         }
                     } header: {
@@ -117,7 +121,7 @@ struct PlansView: View {
                 }
                 if latest == nil && waiting.isEmpty && onWatch.isEmpty && earlier.isEmpty && invalid.isEmpty {
                     Section {
-                        InfoRow(symbol: "tray", tint: .secondary, title: "No workout plans yet",
+                        InfoRow(symbol: "tray", tint: .quiet, title: "No workout plans yet",
                                 line: "Ask your AI for a workout plan. Say which day and time.")
                     } header: {
                         SectionTitle("Your workout plans")
@@ -126,13 +130,14 @@ struct PlansView: View {
 
                 Section {
                     NavigationLink(value: HomeRoute.prompts(.plans)) {
-                        InfoRow(symbol: "text.bubble", tint: .accentColor, title: "Prompts",
+                        InfoRow(symbol: "text.bubble", tint: .access, title: "Prompts",
                                 line: "\(Prompts.in(.plans).count) ideas to plan workouts, any sport")
                     }
                 } header: {
                     SectionTitle("Ideas for your AI")
                 } footer: {
                     Text("Suggestions only.")
+                        .foregroundStyle(Color.quiet)
                 }
             }
             .listStyle(.insetGrouped)
@@ -191,7 +196,7 @@ struct PlansView: View {
                               buttonTitle: "Pick folder", action: { pickFolder() })
         }
         if waiting > 0 {
-            return StatusTile(state: .needs,
+            return StatusTile(state: .arrived,
                               title: "\(waiting) plan\(waiting == 1 ? "" : "s") waiting",
                               detail: "Tap Put on Watch below, or turn on Automatic.")
         }
@@ -207,7 +212,7 @@ struct AutoOfferLine: View {
     let key: String
 
     private var offer: some View {
-        Text("The next plans can go on by themselves.").font(.footnote).foregroundStyle(.secondary)
+        Text("The next plans can go on by themselves.").font(.footnote).foregroundStyle(Color.quiet)
     }
 
     private var button: some View {
@@ -237,9 +242,9 @@ struct ScheduledPlanRow: View {
             AdaptiveRow(alignment: .firstTextBaseline) {
                 Text(item.name).font(.headline)
                 Spacer().hiddenWithLargeText()
-                if let doc = item.doc { Text(doc.sportWords).font(.subheadline).foregroundStyle(.secondary) }
+                if let doc = item.doc { Text(doc.sportWords).font(.subheadline).foregroundStyle(Color.quiet) }
             }
-            Text(line).font(.subheadline).foregroundStyle(.secondary)
+            Text(line).font(.subheadline).foregroundStyle(Color.quiet)
             if let result = model.results[key] {
                 ResultLine(result: result, undoKey: key)
             } else if item.state == .scheduled, (item.status?.scheduledFor ?? .distantFuture) > Date() {
@@ -285,27 +290,26 @@ struct LatestPlanCard: View {
             AdaptiveRow(alignment: .firstTextBaseline) {
                 Text(item.name).font(.headline)
                 Spacer().hiddenWithLargeText()
-                if let doc = item.doc { Text(doc.sportWords).font(.subheadline).foregroundStyle(.secondary) }
+                if let doc = item.doc { Text(doc.sportWords).font(.subheadline).foregroundStyle(Color.quiet) }
             }
-            if let doc = item.doc { Text(doc.summaryLine).font(.subheadline).foregroundStyle(.secondary) }
+            if let doc = item.doc { Text(doc.summaryLine).font(.subheadline).foregroundStyle(Color.quiet) }
             if let result = model.results[key] {
                 ResultLine(result: result, undoKey: key)
                 AutoOfferLine(key: key)
             } else {
-                Text(stateLine).font(.footnote).foregroundStyle(.secondary)
-                if let check = scheduleLine { Text(check).font(.footnote).foregroundStyle(.secondary) }
+                Text(stateLine).font(.footnote).foregroundStyle(Color.quiet)
+                if let check = scheduleLine { Text(check).font(.footnote).foregroundStyle(Color.quiet) }
             }
             ButtonRow {
                 Button(item.state == .scheduled ? "Put on Watch again" : "Put on Watch") { model.requestPutAgain(item) }
-                    .buttonStyle(.borderedProminent)
-                Button("Apple's preview") { model.requestPreview(item) }
-                    .buttonStyle(.bordered)
-            }
-            ButtonRow {
-                Button("Share as file") { Task { await model.shareWorkoutFile(item) } }
-                    .buttonStyle(.bordered)
+                    .mainButton()
                 Button("See parts", action: seeParts)
                     .buttonStyle(.bordered)
+                Menu("More") {
+                    Button("Apple's preview", systemImage: "eye") { model.requestPreview(item) }
+                    Button("Share as file", systemImage: "square.and.arrow.up") { Task { await model.shareWorkoutFile(item) } }
+                }
+                .buttonStyle(.bordered)
             }
         }
         .padding(.vertical, 4)

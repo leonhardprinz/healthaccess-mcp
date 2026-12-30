@@ -1,1 +1,6 @@
-The App Store page is now also in Simplified Chinese. The app itself works as before.
+The app is easier to read and to use.
+- The setup shows each step in the same place, with a picture of where your data goes.
+- A new plan has one main button: Put on Watch. The other ways are under More.
+- Text and buttons have more contrast.
+- The questions before an action use plain words, without technical file names.
+- The App Store page is now also in Spanish, French and Italian.

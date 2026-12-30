@@ -1291,7 +1291,7 @@ final class AppModel {
         let timing = planTiming(for: doc)
         confirmation = Confirmation(
             title: "Put \(doc.name) on your Watch for \(Format.dayTime(timing.date))",
-            detail: "This schedules the workout in the Watch's Workout app, under Scheduled, and writes plans/\(item.id).status.json. \(timing.source == .plan ? "The time comes from the plan." : "The plan has no time ahead, so it goes to the next morning.")",
+            detail: "This schedules the workout in the Watch's Workout app, under Scheduled. \(timing.source == .plan ? "The time comes from the plan." : "The plan has no time ahead, so it goes to the next morning.") It also leaves a note in your plans folder, so your AI knows.",
             confirmTitle: "Put on Watch") { [weak self] in
                 await self?.putOnWatch(item, at: timing.date, fresh: true)
             }
@@ -1373,7 +1373,7 @@ final class AppModel {
         let when = status.scheduledFor.map { " for \(Format.dayTime($0))" } ?? ""
         confirmation = Confirmation(
             title: "Remove \(doc.name) from your Watch",
-            detail: "This takes the workout\(when) out of the Watch's Workout app and marks plans/\(item.id).status.json as cancelled. The plan file stays. Put on Watch puts it back.",
+            detail: "This takes the workout\(when) out of the Watch's Workout app. The plan stays here. Put on Watch puts it back.",
             confirmTitle: "Remove") { [weak self] in
                 guard let self, let folder = self.folder else { return }
                 let key = "plan:\(item.id)"
@@ -1411,7 +1411,7 @@ final class AppModel {
         let tidy = settings.tidyWatch ? " Older plans leave the Watch. Plans ahead and the last one stay." : ""
         confirmation = Confirmation(
             title: "Put \(doc.name) on your Watch\(item.state == .scheduled ? " again" : ""), for \(Format.dayTime(date))",
-            detail: "\(item.state == .scheduled ? "This takes the workout off the Watch's schedule and puts it back, so the Watch gets it fresh." : "This schedules the workout in the Watch's Workout app.") It writes plans/\(item.id).status.json.\(tidy)",
+            detail: "\(item.state == .scheduled ? "This takes the workout off the Watch's schedule and puts it back, so the Watch gets it fresh." : "This schedules the workout in the Watch's Workout app.") It also leaves a note in your plans folder, so your AI knows.\(tidy)",
             confirmTitle: "Put on Watch") { [weak self] in
                 await self?.putOnWatch(item, at: date, fresh: true)
             }
@@ -1535,7 +1535,7 @@ final class AppModel {
         guard let doc = item.doc else { return }
         confirmation = Confirmation(
             title: "Open Apple's preview of \(doc.name)",
-            detail: "Add to Watch there puts the workout in the Workout app without a date. Apple does not report back. So when the preview closes, Health Access writes plans/\(item.id).status.json as added through preview, not confirmed.",
+            detail: "Add to Watch there puts the workout in the Workout app without a date. Apple does not tell this app if it arrived. Health Access cannot take it off the Watch again. To remove it, swipe left on it in the Workout app.",
             confirmTitle: "Open preview") { [weak self] in
                 guard let self else { return }
                 Telemetry.shared.capture(.planPutOnWatch(method: "preview"))
